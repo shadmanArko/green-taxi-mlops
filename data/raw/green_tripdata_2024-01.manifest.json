@@ -1,0 +1,7 @@
+{
+  "file": "green_tripdata_2024-01.parquet",
+  "year": 2024,
+  "month": 1,
+  "rows": 56551,
+  "sha256": "1512a953bed564ac68dcb622827424dfb4f68ad93c2a4572e50ef6ab0b09c1ad"
+}

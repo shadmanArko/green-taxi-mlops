@@ -19,6 +19,7 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "skops>=0.16.0",
     "uvicorn>=0.38.0",
+    "lightgbm>=4.7.0",
 ]
 
 [dependency-groups]

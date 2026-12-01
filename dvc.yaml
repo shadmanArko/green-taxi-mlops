@@ -1,0 +1,27 @@
+stages:
+  ingest:
+    cmd: uv run python -m greentaxi.ingest --year 2024 --month 1
+    deps:
+      - src/greentaxi/ingest.py
+      - src/greentaxi/config.py
+    outs:
+      - data/raw/green_tripdata_2024-01.parquet
+    # the manifest is small and committed to Git for review
+    metrics:
+      - data/raw/green_tripdata_2024-01.manifest.json:
+          cache: false
+
+  train:
+    cmd: uv run python -m greentaxi.train --year 2024 --month 1
+    deps:
+      - data/raw/green_tripdata_2024-01.parquet
+      - src/greentaxi/train.py
+      - src/greentaxi/preprocess.py
+      - src/greentaxi/models.py
+      - src/greentaxi/config.py
+    outs:
+      - models/model.joblib
+      - models/model_metadata.json
+    metrics:
+      - reports/train_metrics.json:
+          cache: false
