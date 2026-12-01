@@ -40,3 +40,17 @@ rollback: ## Point @champion back at @previous
 
 mlflow-ui: ## Open the local MLflow UI on :5000
 	uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
+
+.PHONY: api up down smoke
+api: ## Run the API locally with reload (needs a trained model)
+	uv run uvicorn greentaxi.api:app_from_env --factory --reload --port 8000
+
+up: ## Build and start the containerised API
+	docker compose -f infra/compose/compose.yaml up --build -d
+
+down: ## Stop the containerised API
+	docker compose -f infra/compose/compose.yaml down
+
+smoke: ## Send a sample prediction to the running API
+	curl -fsS -X POST localhost:8000/predict -H 'Content-Type: application/json' \
+	  -d '{"PULocationID": 43, "DOLocationID": 237, "trip_distance": 2.4}'

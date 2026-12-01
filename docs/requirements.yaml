@@ -45,21 +45,21 @@ functional:
   - id: FR-07
     title: "POST /predict with validated schema; /health, /ready, /metrics, /docs"
     owner: API
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/api.py, src/greentaxi/schemas.py]
+    evidence: [tests/test_api.py::test_predict_returns_minutes_and_model_version, tests/test_api.py::test_health_ready_model_and_metrics]
   - id: FR-08
     title: "POST /predict/batch"
     owner: API
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/api.py]
+    evidence: [tests/test_api.py::test_batch_and_prediction_log]
   - id: FR-09
     title: "Log every prediction request for monitoring"
     owner: API
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/api.py]
+    evidence: [tests/test_api.py::test_batch_and_prediction_log]
   - id: FR-10
     title: "Evidently report: data and prediction drift, scheduled and on demand"
     owner: Monitoring
@@ -69,7 +69,7 @@ functional:
   - id: FR-11
     title: "Prometheus metrics: traffic, latency, errors, predictions, model version, drift"
     owner: Monitoring
-    status: planned
+    status: partial  # API metrics done; drift gauge arrives in Phase 4
     implemented_in: []
     evidence: []
   - id: FR-12
@@ -125,9 +125,9 @@ non_functional:
   - id: NFR-05
     title: "Loose coupling via contracts: feature schema and registry alias only"
     owner: Architecture
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/schemas.py]
+    evidence: [tests/test_api.py::test_invalid_requests_are_rejected_and_not_logged]
   - id: NFR-06
     title: "CD publishes amd64 images with SBOM and provenance to GHCR from green main"
     owner: CI/CD
@@ -137,9 +137,9 @@ non_functional:
   - id: NFR-07
     title: "Ports bound to 127.0.0.1; public access by tunnel only; admin tools private"
     owner: DevOps
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [infra/compose/compose.yaml]
+    evidence: [docker compose ps shows 127.0.0.1:8000]
   - id: NFR-08
     title: "Docs: architecture, ADRs, model card, runbook, CI-checked requirements register"
     owner: Docs

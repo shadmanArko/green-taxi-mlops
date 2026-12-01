@@ -1,0 +1,30 @@
+# Local/serving stack for the API. Ports bind to loopback only (NFR-07).
+name: green-taxi
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: services/api/Dockerfile
+    image: green-taxi-api:dev
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Unset => serve the packaged artifact mounted below. Set to an MLflow server to serve @champion.
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-}
+    volumes:
+      - ../../models:/models:ro
+      - api-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 200
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  api-data:
