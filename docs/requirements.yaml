@@ -97,6 +97,13 @@ functional:
     implemented_in: [src/greentaxi/traffic.py]
     evidence: [tests/test_drift.py::test_drift_detected_on_shifted_batch]
 
+  - id: FR-16
+    title: "Derive trip distance from the selected zones; manual override optional"
+    owner: API
+    status: done
+    implemented_in: [src/greentaxi/routes.py, src/greentaxi/api.py, src/greentaxi/zone_centroids.json, services/web/site/app.js]
+    evidence: [tests/test_routes.py::test_predict_route_uses_derived_distance_and_logs_it, tests/test_routes.py::test_observed_pair_uses_median_road_distance, reports/route_eval.json]
+
 non_functional:
   - id: NFR-01
     title: "Reproducible: uv sync --locked, Python 3.13, dvc repro rebuilds data to model"

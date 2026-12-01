@@ -45,8 +45,15 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .hint { display: block; min-height: 18px; margin-top: 4px; color: var(--muted); font-size: 13px; }
 .swap { display: grid; place-items: center; width: 36px; height: 36px; margin: -6px 0 2px auto; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; }
 .swap:hover { color: var(--brand); border-color: var(--brand); }
-.dist { display: grid; grid-template-columns: 1fr 110px; gap: 14px; align-items: center; }
-input[type=range] { width: 100%; accent-color: var(--brand); height: 32px; }
+.label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.auto { background: var(--brand-soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.auto-val { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; color: var(--brand); font-variant-numeric: tabular-nums; }
+.auto-val small { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.auto.loading .auto-val { opacity: .45; }
+.check { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-weight: 500; font-size: 14px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--brand); }
+#manual-box { margin-top: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .primary { width: 100%; margin-top: 4px; min-height: 50px; border: 0; border-radius: 12px; background: var(--brand); color: var(--brand-ink); font: inherit; font-weight: 700; font-size: 1.02rem; cursor: pointer; }
 .primary:hover { filter: brightness(1.05); } .primary:disabled { opacity: .6; cursor: progress; }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; color: var(--muted); font-size: 14px; }

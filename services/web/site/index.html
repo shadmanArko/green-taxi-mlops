@@ -29,7 +29,7 @@
     <section id="tab-predict" class="panel" aria-labelledby="h-predict">
       <div class="hero">
         <h1 id="h-predict">How long does the ride take?</h1>
-        <p class="lead">Pick where the trip started and ended, and how far the meter ran. The model estimates the duration of the finished trip.</p>
+        <p class="lead">Pick where the trip starts and ends. We work out the typical road distance for that route and estimate how long it takes.</p>
       </div>
 
       <div class="grid">
@@ -47,11 +47,16 @@
             <input id="do" list="zones" autocomplete="off" placeholder="Start typing, e.g. JFK" required>
             <small id="do-hint" class="hint"></small>
           </div>
-          <div class="field">
-            <label for="dist">Metered distance <span class="unit">miles</span></label>
-            <div class="dist">
-              <input id="dist-range" type="range" min="0.1" max="30" step="0.1" value="2.4" aria-label="Distance slider">
-              <input id="dist" type="number" min="0.1" max="100" step="0.1" value="2.4" inputmode="decimal" required>
+          <div class="field distance" aria-live="polite">
+            <span class="label">Trip distance <span class="unit">miles, filled in for you</span></span>
+            <div class="auto" id="auto-dist">
+              <p class="auto-val"><span id="auto-miles">–</span><small> mi</small></p>
+              <p class="muted small" id="auto-note">Choose a pickup and a dropoff zone.</p>
+            </div>
+            <label class="check"><input type="checkbox" id="manual"> I know the metered distance</label>
+            <div id="manual-box" hidden>
+              <label for="dist" class="sr">Metered distance in miles</label>
+              <input id="dist" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" placeholder="e.g. 9.1">
             </div>
           </div>
           <datalist id="zones"></datalist>
@@ -61,7 +66,7 @@
             <span>Try:</span>
             <button type="button" class="chip" data-preset="short">Short hop</button>
             <button type="button" class="chip" data-preset="crosstown">Crosstown</button>
-            <button type="button" class="chip" data-preset="airport">To JFK</button>
+            <button type="button" class="chip" data-preset="airport">To LaGuardia</button>
           </div>
         </form>
 
@@ -76,6 +81,7 @@
             <p id="range" class="muted"></p>
             <dl class="facts">
               <div><dt>Route</dt><dd id="route">–</dd></div>
+              <div><dt>Distance used</dt><dd id="dist-used">–</dd></div>
               <div><dt>Average speed</dt><dd id="speed">–</dd></div>
               <div><dt>Model</dt><dd id="model">–</dd></div>
             </dl>
@@ -83,7 +89,7 @@
           </div>
         </aside>
       </div>
-      <p class="caveat"><b>Heads up:</b> the distance is what the taximeter showed for a <em>completed</em> trip, so this replays history rather than predicting at pickup time.</p>
+      <p class="caveat"><b>How it works:</b> the distance comes from past Green Taxi trips on the same route (or the map position of the two zones when there are too few). The model was trained on exact metered distances, so entering the real distance is more accurate than the route average. Green taxis mostly serve the outer boroughs and Manhattan north of 96th Street, so routes elsewhere (e.g. Midtown) have little history and are map-based guesses.</p>
     </section>
 
     <section id="tab-monitor" class="panel" hidden aria-labelledby="h-monitor">
@@ -115,10 +121,10 @@
         <ul>
           <li><b>Data:</b> NYC TLC Green Taxi trips, trained on January 2024.</li>
           <li><b>Model:</b> gradient-boosted trees over pickup zone, dropoff zone and metered distance; promoted only if it beats the current champion.</li>
-          <li><b>Scope:</b> distance is only known after a trip, so estimates are for completed trips (historical replay).</li>
-          <li><b>Limits:</b> no traffic, weather or time of day; long and unusual trips are less reliable.</li>
+          <li><b>Distance:</b> derived from the two zones: the median metered distance of past trips on that route, or a map-based estimate for rare routes.</li>
+          <li><b>Limits:</b> no traffic, weather or time of day; the route average is less precise than a real metered distance, and long or unusual trips are less reliable.</li>
         </ul>
-        <p class="muted small">Public API surface: <code>POST /api/predict</code> only. Metrics and admin tools stay private.</p>
+        <p class="muted small">Public API surface: <code>POST /api/predict/route</code> and <code>GET /api/distance</code>. Metrics and admin tools stay private.</p>
       </div>
     </section>
   </main>

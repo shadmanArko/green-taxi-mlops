@@ -54,10 +54,16 @@ def test_metrics_and_admin_routes_are_not_exposed() -> None:
 
 
 def test_predict_is_post_only_and_rate_limited() -> None:
-    block = NGINX.split("location = /api/predict", 1)[1].split("proxy_pass", 1)[0]
+    block = NGINX.split("location = /api/predict/route", 1)[1].split("proxy_pass", 1)[0]
     assert "405" in block and "limit_req zone=predict" in block
 
 
 def test_report_has_its_own_sandboxing_csp_and_page_csp_is_strict() -> None:
     assert "sandbox allow-scripts" in NGINX
     assert "script-src 'self'" in NGINX and "'unsafe-inline'" in NGINX.split("drift/report", 1)[1]
+
+
+def test_distance_is_derived_not_typed_by_default() -> None:
+    assert 'id="dist-range"' not in HTML and "api/distance" in JS
+    assert 'id="manual"' in HTML  # manual override stays available, off by default
+    assert "checked" not in HTML.split('id="manual"', 1)[1].split(">", 1)[0]

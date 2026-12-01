@@ -2497,6 +2497,7 @@ dev = [
     { name = "mypy" },
     { name = "pip" },
     { name = "pre-commit" },
+    { name = "pyshp" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pyyaml" },
@@ -2533,6 +2534,7 @@ dev = [
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pip", specifier = ">=26.0" },
     { name = "pre-commit", specifier = ">=4.7.0" },
+    { name = "pyshp", specifier = ">=3.1.10" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
@@ -3770,6 +3772,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e4/11/b213bebff182584360cb8d17c72c1677fec5c5c228de439e63bcf8ab1c8f/pyparsing-3.3.3.tar.gz", hash = "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36", size = 1050487, upload-time = "2026-09-20T20:59:05.609Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/38/bb/d215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5/pyparsing-3.3.3-py3-none-any.whl", hash = "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4", size = 126420, upload-time = "2026-09-20T20:59:04.025Z" },
+]
+
+[[package]]
+name = "pyshp"
+version = "3.1.10"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/4c/ee6552ce615fc849f745e8e33ea23d4a30503da9543995c9bdd4d2b3f8d9/pyshp-3.1.10.tar.gz", hash = "sha256:a324900894c06310c6af9b67591ab1b24a809459dc2d507637a42d8338c26781", size = 2273705, upload-time = "2026-11-29T18:47:31.336Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/62/cf659f3ceb23b552dc2b67233d88ca922d741a34b99ef6e0830896304774/pyshp-3.1.10-py3-none-any.whl", hash = "sha256:9c769d7db75ef2115778b0313c7c13002794ff7bc22791301ed0ebb264f7830a", size = 76681, upload-time = "2026-11-29T18:47:30.313Z" },
 ]
 
 [[package]]

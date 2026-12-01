@@ -34,3 +34,16 @@ stages:
       - src/greentaxi/drift.py
     outs:
       - monitoring/reference.parquet
+
+  routes:
+    cmd: uv run python -m greentaxi.routes --year 2024 --month 1
+    deps:
+      - models/model.joblib
+      - data/raw/green_tripdata_2024-01.parquet
+      - src/greentaxi/routes.py
+      - src/greentaxi/zone_centroids.json
+    outs:
+      - models/route_distances.json
+    metrics:
+      - reports/route_eval.json:
+          cache: false

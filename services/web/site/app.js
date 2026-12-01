@@ -2,7 +2,8 @@
 // No innerHTML anywhere: every server/user value goes through textContent (strict CSP, no XSS surface).
 (() => {
   const $ = (id) => document.getElementById(id);
-  const MAE_MIN = 2.9; // mean absolute error on held-out January trips (reports/train_metrics.json)
+  // Mean absolute error (minutes) on held-out January trips: reports/route_eval.json
+  const MAE = { auto: 3.6, manual: 2.9 };
   let zones = [];
   const byLabel = new Map();
   const byId = new Map();
@@ -44,6 +45,7 @@
     input.addEventListener("change", () => {
       const z = update();
       if (z) input.value = label(z);
+      refreshDistance();
     });
     return update;
   }
@@ -54,15 +56,51 @@
   }
 
   const PRESETS = {
-    short: ["Times Sq/Theatre District", "Midtown East", 0.9],
-    crosstown: ["Upper West Side South", "Upper East Side South", 2.6],
-    airport: ["Midtown Center", "JFK Airport", 17.5],
+    // Routes with plenty of real Green Taxi history, so the distance is an observed one.
+    short: ["East Harlem North", "Central Harlem"],
+    crosstown: ["East Harlem North", "Upper West Side North"],
+    airport: ["East Harlem North", "LaGuardia Airport"],
   };
 
-  function setDistance(v) {
-    $("dist").value = v;
-    $("dist-range").value = Math.min(v, 30);
+  // ---- automatic distance ----
+  let distSeq = 0;
+  let lastKey = null;
+
+  async function refreshDistance() {
+    const pu = resolve($("pu").value), dp = resolve($("do").value);
+    const box = $("auto-dist");
+    if (!pu || !dp) {
+      lastKey = null;
+      $("auto-miles").textContent = "–";
+      $("auto-note").textContent = "Choose a pickup and a dropoff zone.";
+      return;
+    }
+    const key = `${pu.id}-${dp.id}`;
+    if (key === lastKey) return; // unchanged selection: nothing to fetch
+    lastKey = key;
+    const seq = ++distSeq;
+    box.classList.add("loading");
+    try {
+      const r = await fetch(`api/distance?pickup=${pu.id}&dropoff=${dp.id}`);
+      if (!r.ok) throw new Error();
+      const d = await r.json();
+      if (seq !== distSeq) return; // a newer selection superseded this one
+      $("auto-miles").textContent = d.distance_miles.toFixed(1);
+      $("auto-note").textContent = sourceNote(d);
+    } catch {
+      lastKey = null;
+      if (seq === distSeq) { $("auto-miles").textContent = "–"; $("auto-note").textContent = "Couldn't work out the distance right now."; }
+    } finally {
+      if (seq === distSeq) box.classList.remove("loading");
+    }
   }
+
+  function sourceNote(d) {
+    if (d.distance_source === "observed") return `Typical road distance from ${d.route_trips.toLocaleString()} past trips on this route.`;
+    return "Estimated from the position of the two zones: few past trips on this route.";
+  }
+
+  function manualOn() { return $("manual").checked; }
 
   function showError(msg) {
     const e = $("form-error");
@@ -74,22 +112,26 @@
     ev.preventDefault();
     showError("");
     const pu = resolve($("pu").value), dp = resolve($("do").value);
-    const dist = parseFloat($("dist").value);
     if (!pu || !dp) return showError("Choose a pickup and a dropoff zone from the list.");
-    if (!(dist >= 0.1 && dist <= 100)) return showError("Distance must be between 0.1 and 100 miles.");
+    const payload = { PULocationID: pu.id, DOLocationID: dp.id };
+    if (manualOn()) {
+      const dist = parseFloat($("dist").value);
+      if (!(dist >= 0.1 && dist <= 100)) return showError("Distance must be between 0.1 and 100 miles.");
+      payload.trip_distance = dist;
+    }
     const btn = $("go");
     btn.disabled = true;
     btn.textContent = "Estimating…";
     try {
-      const r = await fetch("api/predict", {
+      const r = await fetch("api/predict/route", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ PULocationID: pu.id, DOLocationID: dp.id, trip_distance: dist }),
+        body: JSON.stringify(payload),
       });
       if (r.status === 429) throw new Error("Too many requests - please wait a moment.");
       if (r.status === 422) throw new Error("Those values were rejected. Check the zones and distance.");
       if (!r.ok) throw new Error("The model service is unavailable right now. Try again shortly.");
-      render(await r.json(), pu, dp, dist);
+      render(await r.json(), pu, dp);
     } catch (e) {
       showError(e instanceof TypeError ? "Can't reach the service. Check your connection." : e.message);
     } finally {
@@ -98,14 +140,16 @@
     }
   }
 
-  function render(res, pu, dp, dist) {
+  function render(res, pu, dp) {
     const min = res.duration_minutes;
     $("empty").hidden = true;
     $("out").hidden = false;
     $("minutes").textContent = min.toFixed(0);
-    $("range").textContent = `Typically within about ±${MAE_MIN} min on past trips (${min.toFixed(1)} min exactly)`;
+    const mae = res.distance_source === "override" ? MAE.manual : MAE.auto;
+    $("range").textContent = `Typically within about ±${mae} min on past trips (${min.toFixed(1)} min exactly)`;
+    $("dist-used").textContent = `${res.distance_miles.toFixed(1)} mi · ${{ observed: "route average", estimated: "map estimate", override: "your input" }[res.distance_source]}`;
     $("route").textContent = `${pu.zone} → ${dp.zone}`;
-    const mph = (dist / min) * 60;
+    const mph = (res.distance_miles / min) * 60;
     $("speed").textContent = `${mph.toFixed(1)} mph`;
     $("model").textContent = `${res.model_name} ${fmtVersion(res.model_version)}`;
     const note = $("plausibility");
@@ -208,22 +252,25 @@
   async function init() {
     await loadZones();
     const updPu = bindZone("pu", "pu-hint"), updDo = bindZone("do", "do-hint");
-    setZone("pu", "Midtown Center");
-    setZone("do", "LaGuardia Airport");
-    setDistance(9.1);
+    setZone("pu", "East Harlem North");
+    setZone("do", "Upper East Side North");
     updPu(); updDo();
+    refreshDistance();
     $("form").addEventListener("submit", submit);
     $("swap").addEventListener("click", () => {
       [$("pu").value, $("do").value] = [$("do").value, $("pu").value];
       updPu(); updDo();
     });
-    $("dist-range").addEventListener("input", (e) => ($("dist").value = e.target.value));
-    $("dist").addEventListener("input", (e) => ($("dist-range").value = Math.min(parseFloat(e.target.value) || 0, 30)));
+    $("manual").addEventListener("change", () => {
+      $("manual-box").hidden = !manualOn();
+      $("auto-dist").hidden = manualOn();
+      if (manualOn()) $("dist").focus();
+    });
     for (const b of document.querySelectorAll("[data-preset]")) {
       b.addEventListener("click", () => {
-        const [a, c, d] = PRESETS[b.dataset.preset];
-        setZone("pu", a); setZone("do", c); setDistance(d);
-        $("form").requestSubmit();
+        const [a, c] = PRESETS[b.dataset.preset];
+        setZone("pu", a); setZone("do", c);
+        refreshDistance().then(() => $("form").requestSubmit());
       });
     }
     for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));

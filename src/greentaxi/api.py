@@ -15,7 +15,7 @@ from typing import Any, Protocol
 import joblib
 import mlflow
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from mlflow import MlflowClient
 from prometheus_client import (
@@ -30,7 +30,16 @@ from prometheus_client.core import GaugeMetricFamily
 from prometheus_client.registry import Collector
 
 from greentaxi import config, preprocess
-from greentaxi.schemas import BatchPrediction, BatchRequest, Prediction, TripFeatures
+from greentaxi.routes import ROUTES_PATH, RouteDistances
+from greentaxi.schemas import (
+    BatchPrediction,
+    BatchRequest,
+    DistanceEstimate,
+    Prediction,
+    RoutePrediction,
+    RouteRequest,
+    TripFeatures,
+)
 
 log = logging.getLogger("greentaxi.api")
 RELOAD_SECONDS = 30.0
@@ -202,6 +211,7 @@ def create_app(
     reload_seconds: float = RELOAD_SECONDS,
     drift_summary: Path | None = None,
     drift_report: Path | None = None,
+    routes: RouteDistances | None = None,
 ) -> FastAPI:
     store = ModelStore(loader, reload_seconds)
     metrics = Metrics()
@@ -286,6 +296,41 @@ def create_app(
             duration_minutes=round(pred, 2), model_name=model.name, model_version=model.version
         )
 
+    def route_distance(pu: int, do: int, override: float | None = None) -> DistanceEstimate:
+        if override is not None:
+            return DistanceEstimate(
+                distance_miles=override, distance_source="override", route_trips=0
+            )
+        if routes is None:
+            raise HTTPException(503, "route distances not available")
+        found = routes.estimate(pu, do)
+        return DistanceEstimate(
+            distance_miles=found.miles, distance_source=found.source, route_trips=found.trips
+        )
+
+    @app.get("/distance", response_model=DistanceEstimate, summary="Typical road distance")
+    def distance(
+        pickup: int = Query(ge=1, le=265), dropoff: int = Query(ge=1, le=265)
+    ) -> DistanceEstimate:
+        return route_distance(pickup, dropoff)
+
+    @app.post("/predict/route", response_model=RoutePrediction, summary="Predict from zones only")
+    def predict_route(body: RouteRequest) -> RoutePrediction:
+        dist = route_distance(body.PULocationID, body.DOLocationID, body.trip_distance)
+        model = current()
+        trip = TripFeatures(
+            PULocationID=body.PULocationID,
+            DOLocationID=body.DOLocationID,
+            trip_distance=dist.distance_miles,
+        )
+        (pred,) = run([trip], model)
+        return RoutePrediction(
+            duration_minutes=round(pred, 2),
+            model_name=model.name,
+            model_version=model.version,
+            **dist.model_dump(),
+        )
+
     @app.post("/predict/batch", response_model=BatchPrediction)
     def predict_batch(body: BatchRequest) -> BatchPrediction:
         model = current()
@@ -323,7 +368,9 @@ def create_app(
 
 def app_from_env() -> FastAPI:
     raw = os.getenv("PREDICTION_LOG", "monitoring/requests.jsonl")
+    routes = RouteDistances.load(ROUTES_PATH) if ROUTES_PATH.exists() else None
     return create_app(
+        routes=routes,
         log_path=Path(raw) if raw else None,
         drift_summary=Path(os.getenv("DRIFT_SUMMARY", "monitoring/drift_summary.json")),
         drift_report=Path(os.getenv("DRIFT_REPORT", "monitoring/drift_report.html")),
