@@ -1,0 +1,148 @@
+# Requirements register. implemented_in/evidence are filled as each phase lands;
+# tests/test_requirements.py checks that listed paths exist.
+product: Green Taxi Trip Duration
+goal: >
+  Estimate NYC Green Taxi trip duration (historical replay: trip_distance is known only after the trip)
+  on a reproducible, monitored platform deployed to a home lab.
+
+functional:
+  - id: FR-01
+    title: "Ingest a TLC Green month, verify schema and checksum, version with DVC"
+    owner: Data
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-02
+    title: "Preprocess with documented rules, shared by training and serving"
+    owner: Data
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-03
+    title: "Train from a CLI with config and fixed seed; artifact saved in models/"
+    owner: ML
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-04
+    title: "Compare mean baseline, linear regression and LightGBM (RMSE, MAE, R2)"
+    owner: ML
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-05
+    title: "Log params, metrics, data hash and model to MLflow; register with @champion alias"
+    owner: MLOps
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-06
+    title: "Promote only if better than the champion; keep previous for rollback"
+    owner: MLOps
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-07
+    title: "POST /predict with validated schema; /health, /ready, /metrics, /docs"
+    owner: API
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-08
+    title: "POST /predict/batch"
+    owner: API
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-09
+    title: "Log every prediction request for monitoring"
+    owner: API
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-10
+    title: "Evidently report: data and prediction drift, scheduled and on demand"
+    owner: Monitoring
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-11
+    title: "Prometheus metrics: traffic, latency, errors, predictions, model version, drift"
+    owner: Monitoring
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-12
+    title: "Provisioned Grafana dashboard"
+    owner: Monitoring
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-13
+    title: "Front end: predict with zone names, model info, live monitoring, drift report"
+    owner: Web
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-14
+    title: "GitHub Actions retraining logged to MLflow"
+    owner: CI/CD
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: FR-15
+    title: "Drift-triggered retrain and shifted-batch demo (bonus)"
+    owner: MLOps
+    status: planned
+    implemented_in: []
+    evidence: []
+
+non_functional:
+  - id: NFR-01
+    title: "Reproducible: uv sync --locked, Python 3.13, dvc repro rebuilds data to model"
+    owner: MLOps
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: NFR-02
+    title: "Ruff, mypy strict, pytest coverage >= 85%, pre-commit, Conventional Commits"
+    owner: Quality
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: NFR-03
+    title: "Security: gitleaks, image scan, pinned actions, non-root containers, no default credentials in deployment"
+    owner: Security
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: NFR-04
+    title: "API p95 latency < 100 ms for a single prediction"
+    owner: API
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: NFR-05
+    title: "Loose coupling via contracts: feature schema and registry alias only"
+    owner: Architecture
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: NFR-06
+    title: "CD publishes amd64 images with SBOM and provenance to GHCR from green main"
+    owner: CI/CD
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: NFR-07
+    title: "Ports bound to 127.0.0.1; public access by tunnel only; admin tools private"
+    owner: DevOps
+    status: planned
+    implemented_in: []
+    evidence: []
+  - id: NFR-08
+    title: "Docs: architecture, ADRs, model card, runbook, CI-checked requirements register"
+    owner: Docs
+    status: planned
+    implemented_in: []
+    evidence: []
