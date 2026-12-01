@@ -1,0 +1,237 @@
+"use strict";
+// No innerHTML anywhere: every server/user value goes through textContent (strict CSP, no XSS surface).
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const MAE_MIN = 2.9; // mean absolute error on held-out January trips (reports/train_metrics.json)
+  let zones = [];
+  const byLabel = new Map();
+  const byId = new Map();
+
+  const fmtVersion = (v) => (/^\d+$/.test(v) ? `v${v}` : v);
+  const label = (z) => `${z.zone} · ${z.borough}`;
+
+  async function loadZones() {
+    zones = await (await fetch("zones.json")).json();
+    const list = $("zones");
+    for (const z of zones) {
+      const o = document.createElement("option");
+      o.value = label(z);
+      list.appendChild(o);
+      byLabel.set(label(z).toLowerCase(), z);
+      byId.set(z.id, z);
+    }
+  }
+
+  function resolve(text) {
+    const t = text.trim().toLowerCase();
+    if (!t) return null;
+    if (byLabel.has(t)) return byLabel.get(t);
+    const named = zones.filter((z) => z.zone.toLowerCase() === t);
+    if (named.length === 1) return named[0];
+    const starts = zones.filter((z) => z.zone.toLowerCase().startsWith(t));
+    return starts.length === 1 ? starts[0] : null;
+  }
+
+  function bindZone(inputId, hintId) {
+    const input = $(inputId), hint = $(hintId);
+    const update = () => {
+      const z = resolve(input.value);
+      input.setAttribute("aria-invalid", input.value && !z ? "true" : "false");
+      hint.textContent = z ? `${z.borough} · zone ${z.id}` : input.value ? "Pick a zone from the list" : "";
+      return z;
+    };
+    input.addEventListener("input", update);
+    input.addEventListener("change", () => {
+      const z = update();
+      if (z) input.value = label(z);
+    });
+    return update;
+  }
+
+  function setZone(inputId, zoneName) {
+    const z = zones.find((x) => x.zone === zoneName);
+    if (z) { $(inputId).value = label(z); $(inputId).dispatchEvent(new Event("change")); }
+  }
+
+  const PRESETS = {
+    short: ["Times Sq/Theatre District", "Midtown East", 0.9],
+    crosstown: ["Upper West Side South", "Upper East Side South", 2.6],
+    airport: ["Midtown Center", "JFK Airport", 17.5],
+  };
+
+  function setDistance(v) {
+    $("dist").value = v;
+    $("dist-range").value = Math.min(v, 30);
+  }
+
+  function showError(msg) {
+    const e = $("form-error");
+    e.textContent = msg;
+    e.hidden = !msg;
+  }
+
+  async function submit(ev) {
+    ev.preventDefault();
+    showError("");
+    const pu = resolve($("pu").value), dp = resolve($("do").value);
+    const dist = parseFloat($("dist").value);
+    if (!pu || !dp) return showError("Choose a pickup and a dropoff zone from the list.");
+    if (!(dist >= 0.1 && dist <= 100)) return showError("Distance must be between 0.1 and 100 miles.");
+    const btn = $("go");
+    btn.disabled = true;
+    btn.textContent = "Estimating…";
+    try {
+      const r = await fetch("api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ PULocationID: pu.id, DOLocationID: dp.id, trip_distance: dist }),
+      });
+      if (r.status === 429) throw new Error("Too many requests - please wait a moment.");
+      if (r.status === 422) throw new Error("Those values were rejected. Check the zones and distance.");
+      if (!r.ok) throw new Error("The model service is unavailable right now. Try again shortly.");
+      render(await r.json(), pu, dp, dist);
+    } catch (e) {
+      showError(e instanceof TypeError ? "Can't reach the service. Check your connection." : e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Estimate duration";
+    }
+  }
+
+  function render(res, pu, dp, dist) {
+    const min = res.duration_minutes;
+    $("empty").hidden = true;
+    $("out").hidden = false;
+    $("minutes").textContent = min.toFixed(0);
+    $("range").textContent = `Typically within about ±${MAE_MIN} min on past trips (${min.toFixed(1)} min exactly)`;
+    $("route").textContent = `${pu.zone} → ${dp.zone}`;
+    const mph = (dist / min) * 60;
+    $("speed").textContent = `${mph.toFixed(1)} mph`;
+    $("model").textContent = `${res.model_name} ${fmtVersion(res.model_version)}`;
+    const note = $("plausibility");
+    note.hidden = !(mph < 4 || mph > 45);
+    note.textContent = mph < 4
+      ? "That's slower than walking pace: congestion or a very short trip. Treat the estimate with care."
+      : mph > 45 ? "Very high average speed for city driving: the distance may be unusual for this route." : "";
+  }
+
+  // ---- tabs ----
+  let timer = null;
+  function showTab(name) {
+    if (!["predict", "monitor", "about"].includes(name)) name = "predict";
+    for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.tab === name));
+    for (const p of document.querySelectorAll(".panel")) p.hidden = p.id !== `tab-${name}`;
+    clearInterval(timer);
+    if (name === "monitor") { refreshMonitor(); timer = setInterval(refreshMonitor, 15000); }
+    history.replaceState(null, "", `#${name}`);
+  }
+
+  // ---- monitoring ----
+  function setBadge(cls, text) {
+    const b = $("d-badge");
+    b.className = `badge ${cls}`;
+    b.textContent = text;
+  }
+
+  function renderBars(cols) {
+    const box = $("d-bars");
+    box.replaceChildren();
+    for (const [name, c] of Object.entries(cols)) {
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      const n = document.createElement("span");
+      n.className = "name";
+      n.textContent = name === "prediction" ? "predicted duration" : name;
+      const track = document.createElement("div");
+      track.className = "track";
+      const scale = c.threshold * 2; // threshold sits at the middle of the track
+      const fill = document.createElement("div");
+      fill.className = `fill${c.drifted ? " bad" : ""}`;
+      fill.style.width = `${Math.min(100, (c.score / scale) * 100)}%`;
+      const mark = document.createElement("div");
+      mark.className = "mark";
+      mark.style.left = "50%";
+      track.append(fill, mark);
+      const num = document.createElement("span");
+      num.className = "num";
+      num.textContent = c.score.toFixed(2);
+      row.append(n, track, num);
+      box.appendChild(row);
+    }
+  }
+
+  async function refreshMonitor() {
+    try {
+      const m = await (await fetch("api/model")).json();
+      $("m-version").textContent = fmtVersion(m.version);
+      $("m-name").textContent = m.name;
+    } catch { $("m-version").textContent = "–"; }
+    const r = await fetch("api/monitoring/drift").catch(() => null);
+    if (!r || !r.ok) {
+      setBadge("wait", "Waiting");
+      $("d-when").textContent = "No drift run yet";
+      return;
+    }
+    const d = await r.json();
+    $("d-when").textContent = `Checked ${new Date(d.generated_at).toLocaleTimeString()}`;
+    $("d-rows").textContent = `${d.current_rows.toLocaleString()} requests in window`;
+    if (d.status !== "ok") {
+      setBadge("wait", "Collecting data");
+      $("d-share").textContent = "–";
+      return;
+    }
+    setBadge(d.drift_detected ? "bad" : "ok", d.drift_detected ? "Drift detected" : "Stable");
+    $("d-share").textContent = `${Math.round(d.drift_share * 100)}%`;
+    renderBars(d.columns);
+    const frame = $("report");
+    if (frame.hidden) {
+      // Unhide first: the report measures its container at load and renders nothing in a display:none frame.
+      frame.hidden = false;
+      $("report-empty").hidden = true;
+      frame.src = "api/monitoring/drift/report";
+    }
+  }
+
+  async function pollStatus() {
+    const s = $("api-status");
+    try {
+      const r = await fetch("api/ready");
+      if (!r.ok) throw new Error();
+      s.className = "status ok";
+      s.lastElementChild.textContent = "model online";
+    } catch {
+      s.className = "status down";
+      s.lastElementChild.textContent = "model offline";
+    }
+  }
+
+  async function init() {
+    await loadZones();
+    const updPu = bindZone("pu", "pu-hint"), updDo = bindZone("do", "do-hint");
+    setZone("pu", "Midtown Center");
+    setZone("do", "LaGuardia Airport");
+    setDistance(9.1);
+    updPu(); updDo();
+    $("form").addEventListener("submit", submit);
+    $("swap").addEventListener("click", () => {
+      [$("pu").value, $("do").value] = [$("do").value, $("pu").value];
+      updPu(); updDo();
+    });
+    $("dist-range").addEventListener("input", (e) => ($("dist").value = e.target.value));
+    $("dist").addEventListener("input", (e) => ($("dist-range").value = Math.min(parseFloat(e.target.value) || 0, 30)));
+    for (const b of document.querySelectorAll("[data-preset]")) {
+      b.addEventListener("click", () => {
+        const [a, c, d] = PRESETS[b.dataset.preset];
+        setZone("pu", a); setZone("do", c); setDistance(d);
+        $("form").requestSubmit();
+      });
+    }
+    for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => showTab(t.dataset.tab));
+    window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+    showTab(location.hash.slice(1));
+    pollStatus();
+    setInterval(pollStatus, 20000);
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

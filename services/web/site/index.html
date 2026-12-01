@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Green Taxi Trip Time</title>
+  <meta name="description" content="Estimate how long a completed NYC Green Taxi trip takes, and watch the model's health.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="#predict" aria-label="Green Taxi Trip Time">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11h.5A1.5 1.5 0 0 1 21 12.5V17h-2v1.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H8v1.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V17H3v-4.5A1.5 1.5 0 0 1 4.500 11H5zm2.200 0h9.600l-1.100-3h-7.400zM6.500 14.800a1.100 1.100 0 1 0 0-2.200 1.100 1.100 0 0 0 0 2.200zm11 0a1.100 1.100 0 1 0 0-2.200 1.100 1.100 0 0 0 0 2.200z"/></svg>
+        <span>Green Taxi <b>Trip Time</b></span>
+      </a>
+      <nav aria-label="Sections">
+        <button class="tab" data-tab="predict" aria-selected="true">Predict</button>
+        <button class="tab" data-tab="monitor" aria-selected="false">Model health</button>
+        <button class="tab" data-tab="about" aria-selected="false">About</button>
+      </nav>
+      <span id="api-status" class="status" role="status" aria-live="polite"><i></i><span>connecting…</span></span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="tab-predict" class="panel" aria-labelledby="h-predict">
+      <div class="hero">
+        <h1 id="h-predict">How long does the ride take?</h1>
+        <p class="lead">Pick where the trip started and ended, and how far the meter ran. The model estimates the duration of the finished trip.</p>
+      </div>
+
+      <div class="grid">
+        <form id="form" class="card" novalidate>
+          <div class="field">
+            <label for="pu">Pickup zone</label>
+            <input id="pu" list="zones" autocomplete="off" placeholder="Start typing, e.g. Midtown" required>
+            <small id="pu-hint" class="hint"></small>
+          </div>
+          <button type="button" id="swap" class="swap" aria-label="Swap pickup and dropoff">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 4v14m0 0l-3-3m3 3l3-3M17 20V6m0 0l-3 3m3-3l3 3"/></svg>
+          </button>
+          <div class="field">
+            <label for="do">Dropoff zone</label>
+            <input id="do" list="zones" autocomplete="off" placeholder="Start typing, e.g. JFK" required>
+            <small id="do-hint" class="hint"></small>
+          </div>
+          <div class="field">
+            <label for="dist">Metered distance <span class="unit">miles</span></label>
+            <div class="dist">
+              <input id="dist-range" type="range" min="0.1" max="30" step="0.1" value="2.4" aria-label="Distance slider">
+              <input id="dist" type="number" min="0.1" max="100" step="0.1" value="2.4" inputmode="decimal" required>
+            </div>
+          </div>
+          <datalist id="zones"></datalist>
+          <p id="form-error" class="error" role="alert" hidden></p>
+          <button class="primary" id="go" type="submit">Estimate duration</button>
+          <div class="presets" aria-label="Examples">
+            <span>Try:</span>
+            <button type="button" class="chip" data-preset="short">Short hop</button>
+            <button type="button" class="chip" data-preset="crosstown">Crosstown</button>
+            <button type="button" class="chip" data-preset="airport">To JFK</button>
+          </div>
+        </form>
+
+        <aside class="card result" aria-live="polite" aria-atomic="true">
+          <div id="empty" class="empty">
+            <svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/><path d="M24 12v13l8 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <p>Your estimate appears here.</p>
+          </div>
+          <div id="out" hidden>
+            <p class="eyebrow">Estimated duration</p>
+            <p class="big"><span id="minutes">–</span><small> min</small></p>
+            <p id="range" class="muted"></p>
+            <dl class="facts">
+              <div><dt>Route</dt><dd id="route">–</dd></div>
+              <div><dt>Average speed</dt><dd id="speed">–</dd></div>
+              <div><dt>Model</dt><dd id="model">–</dd></div>
+            </dl>
+            <p id="plausibility" class="notice" hidden></p>
+          </div>
+        </aside>
+      </div>
+      <p class="caveat"><b>Heads up:</b> the distance is what the taximeter showed for a <em>completed</em> trip, so this replays history rather than predicting at pickup time.</p>
+    </section>
+
+    <section id="tab-monitor" class="panel" hidden aria-labelledby="h-monitor">
+      <div class="hero">
+        <h1 id="h-monitor">Is the model still healthy?</h1>
+        <p class="lead">Live from the serving API. Drift compares what the model is being asked now with the January data it learned from.</p>
+      </div>
+      <div class="tiles">
+        <div class="card tile"><p class="eyebrow">Serving model</p><p class="val" id="m-version">–</p><p class="muted" id="m-name">–</p></div>
+        <div class="card tile"><p class="eyebrow">Drift status</p><p class="val"><span id="d-badge" class="badge">–</span></p><p class="muted" id="d-when">–</p></div>
+        <div class="card tile"><p class="eyebrow">Drifted columns</p><p class="val" id="d-share">–</p><p class="muted" id="d-rows">–</p></div>
+      </div>
+      <div class="card">
+        <h2>Drift by feature</h2>
+        <p class="muted small">Bar = drift score, marker = alert threshold (PSI 0.2 for numbers, Jensen-Shannon 0.15 for zones).</p>
+        <div id="d-bars" class="bars"><p class="muted">No drift run yet. It runs every 5 minutes once 500 requests have been served.</p></div>
+      </div>
+      <div class="card">
+        <div class="rowhead"><h2>Evidently report</h2><a id="report-link" class="link" href="api/monitoring/drift/report" target="_blank" rel="noopener">Open full report</a></div>
+        <iframe id="report" title="Evidently drift report" hidden></iframe>
+        <p id="report-empty" class="muted">The report appears after the first drift run.</p>
+      </div>
+    </section>
+
+    <section id="tab-about" class="panel" hidden aria-labelledby="h-about">
+      <div class="hero"><h1 id="h-about">About this system</h1></div>
+      <div class="card prose">
+        <p>A reproducible MLOps pipeline around a trip-duration model for NYC Green Taxis: DVC-versioned data, MLflow tracking and a gated model registry, a FastAPI service, Prometheus and Grafana for operations, and Evidently for data drift.</p>
+        <ul>
+          <li><b>Data:</b> NYC TLC Green Taxi trips, trained on January 2024.</li>
+          <li><b>Model:</b> gradient-boosted trees over pickup zone, dropoff zone and metered distance; promoted only if it beats the current champion.</li>
+          <li><b>Scope:</b> distance is only known after a trip, so estimates are for completed trips (historical replay).</li>
+          <li><b>Limits:</b> no traffic, weather or time of day; long and unusual trips are less reliable.</li>
+        </ul>
+        <p class="muted small">Public API surface: <code>POST /api/predict</code> only. Metrics and admin tools stay private.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot"><span>Data: NYC Taxi &amp; Limousine Commission</span><span id="schema"></span></footer>
+</body>
+</html>

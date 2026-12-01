@@ -1,0 +1,63 @@
+"""Static checks for the front end: contract, safety and wiring, no browser required."""
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "services" / "web"
+SITE = ROOT / "site"
+HTML = (SITE / "index.html").read_text()
+JS = re.sub(r"//[^\n]*", "", (SITE / "app.js").read_text())  # comments may mention banned APIs
+NGINX = (ROOT / "nginx.conf").read_text()
+
+
+def test_zones_cover_api_range_and_are_unique() -> None:
+    zones = json.loads((SITE / "zones.json").read_text())
+    ids = [z["id"] for z in zones]
+    assert len(ids) == len(set(ids)) and 200 < len(ids) <= 265
+    assert all(1 <= i <= 265 for i in ids)
+    assert {"id", "zone", "borough"} == set(zones[0])
+    assert all(z["borough"] not in {"Unknown", "N/A"} for z in zones)
+
+
+def test_no_inline_script_style_or_handlers() -> None:
+    """The CSP forbids inline code, so the markup must not rely on it."""
+    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", HTML)
+    assert "<style" not in HTML
+    assert not re.search(r"\son[a-z]+\s*=", HTML)
+    assert " style=" not in HTML
+
+
+def test_app_never_uses_innerhtml() -> None:
+    assert "innerHTML" not in JS and "insertAdjacentHTML" not in JS and "eval(" not in JS
+
+
+def test_referenced_assets_exist() -> None:
+    for ref in re.findall(r'(?:src|href)="([^"#]+)"', HTML):
+        if ref.startswith(("http", "api/")):
+            continue
+        assert (SITE / ref).exists(), ref
+
+
+def test_ui_only_calls_allow_listed_api_routes() -> None:
+    called = set(re.findall(r'"api/([a-z/]+)"', JS)) | set(
+        re.findall(r'href="api/([a-z/]+)"', HTML)
+    )
+    allowed = set(re.findall(r"location = /api/([a-z/]+)", NGINX))
+    assert called and called <= allowed
+
+
+def test_metrics_and_admin_routes_are_not_exposed() -> None:
+    assert "location = /api/metrics" not in NGINX
+    assert "location /api/ { return 404; }" in NGINX
+    assert "proxy_pass http://api:8000/metrics" not in NGINX
+
+
+def test_predict_is_post_only_and_rate_limited() -> None:
+    block = NGINX.split("location = /api/predict", 1)[1].split("proxy_pass", 1)[0]
+    assert "405" in block and "limit_req zone=predict" in block
+
+
+def test_report_has_its_own_sandboxing_csp_and_page_csp_is_strict() -> None:
+    assert "sandbox allow-scripts" in NGINX
+    assert "script-src 'self'" in NGINX and "'unsafe-inline'" in NGINX.split("drift/report", 1)[1]

@@ -81,9 +81,9 @@ functional:
   - id: FR-13
     title: "Front end: predict with zone names, model info, live monitoring, drift report"
     owner: Web
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [services/web/site/index.html, services/web/site/app.js, services/web/nginx.conf, tools/build_zones.py]
+    evidence: [tests/test_web.py::test_ui_only_calls_allow_listed_api_routes, tests/test_web.py::test_metrics_and_admin_routes_are_not_exposed, checked in browser at desktop and 375px]
   - id: FR-14
     title: "GitHub Actions retraining logged to MLflow"
     owner: CI/CD
