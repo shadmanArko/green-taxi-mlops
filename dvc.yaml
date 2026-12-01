@@ -25,3 +25,12 @@ stages:
     metrics:
       - reports/train_metrics.json:
           cache: false
+
+  reference:
+    cmd: uv run python -m greentaxi.drift reference --year 2024 --month 1
+    deps:
+      - models/model.joblib
+      - data/raw/green_tripdata_2024-01.parquet
+      - src/greentaxi/drift.py
+    outs:
+      - monitoring/reference.parquet

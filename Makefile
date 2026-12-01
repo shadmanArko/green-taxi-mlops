@@ -54,3 +54,13 @@ down: ## Stop the containerised API
 smoke: ## Send a sample prediction to the running API
 	curl -fsS -X POST localhost:8000/predict -H 'Content-Type: application/json' \
 	  -d '{"PULocationID": 43, "DOLocationID": 237, "trip_distance": 2.4}'
+
+.PHONY: traffic traffic-shifted drift
+traffic: ## Replay 800 realistic trips against the API
+	uv run python -m greentaxi.traffic --kind baseline -n 800
+
+traffic-shifted: ## Replay 800 long airport trips (deliberate drift)
+	uv run python -m greentaxi.traffic --kind shifted -n 800
+
+drift: ## Run the Evidently drift job once (local paths)
+	uv run python -m greentaxi.drift run

@@ -16,7 +16,7 @@ import joblib
 import mlflow
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from mlflow import MlflowClient
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -26,6 +26,8 @@ from prometheus_client import (
     Histogram,
     generate_latest,
 )
+from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.registry import Collector
 
 from greentaxi import config, preprocess
 from greentaxi.schemas import BatchPrediction, BatchRequest, Prediction, TripFeatures
@@ -109,6 +111,49 @@ class PredictionLog:
             fh.write("\n".join(lines) + "\n")
 
 
+class DriftCollector(Collector):
+    """Exposes the latest drift summary (written by the drift job) at scrape time."""
+
+    def __init__(self, summary_path: Path | None):
+        self._path = summary_path
+
+    def collect(self) -> Any:
+        summary = self._read()
+        if summary is None:
+            return
+        yield GaugeMetricFamily(
+            "taxi_drift_detected",
+            "1 if dataset drift was detected",
+            float(summary["drift_detected"]),
+        )
+        yield GaugeMetricFamily(
+            "taxi_drift_share", "Share of drifted columns", float(summary["drift_share"])
+        )
+        yield GaugeMetricFamily(
+            "taxi_drift_current_rows",
+            "Rows in the latest drift window",
+            float(summary["current_rows"]),
+        )
+        yield GaugeMetricFamily(
+            "taxi_drift_last_run_timestamp_seconds",
+            "Unix time of the latest drift run",
+            datetime.fromisoformat(summary["generated_at"]).timestamp(),
+        )
+        scores = GaugeMetricFamily("taxi_drift_score", "Per-column drift score", labels=["column"])
+        for column, info in summary.get("columns", {}).items():
+            scores.add_metric([column], float(info["score"]))
+        yield scores
+
+    def _read(self) -> dict[str, Any] | None:
+        if not self._path or not self._path.exists():
+            return None
+        try:
+            data: dict[str, Any] = json.loads(self._path.read_text())
+            return data
+        except (OSError, ValueError, KeyError):
+            return None
+
+
 class Metrics:
     def __init__(self) -> None:
         self.registry = CollectorRegistry()
@@ -155,10 +200,14 @@ def create_app(
     loader: Callable[[], LoadedModel] = load_champion,
     log_path: Path | None = None,
     reload_seconds: float = RELOAD_SECONDS,
+    drift_summary: Path | None = None,
+    drift_report: Path | None = None,
 ) -> FastAPI:
     store = ModelStore(loader, reload_seconds)
     metrics = Metrics()
     pred_log = PredictionLog(log_path)
+    drift = DriftCollector(drift_summary)
+    metrics.registry.register(drift)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):  # type: ignore[no-untyped-def]
@@ -247,6 +296,19 @@ def create_app(
             model_version=model.version,
         )
 
+    @app.get("/monitoring/drift", summary="Latest drift summary")
+    def drift_summary_endpoint() -> dict[str, Any]:
+        summary = drift._read()
+        if summary is None:
+            raise HTTPException(404, "no drift run yet")
+        return summary
+
+    @app.get("/monitoring/drift/report", summary="Latest Evidently HTML report")
+    def drift_report_endpoint() -> FileResponse:
+        if not drift_report or not drift_report.exists():
+            raise HTTPException(404, "no drift report yet")
+        return FileResponse(drift_report, media_type="text/html")
+
     @app.get("/metrics", include_in_schema=False)
     def prometheus() -> Response:
         return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
@@ -261,4 +323,8 @@ def create_app(
 
 def app_from_env() -> FastAPI:
     raw = os.getenv("PREDICTION_LOG", "monitoring/requests.jsonl")
-    return create_app(log_path=Path(raw) if raw else None)
+    return create_app(
+        log_path=Path(raw) if raw else None,
+        drift_summary=Path(os.getenv("DRIFT_SUMMARY", "monitoring/drift_summary.json")),
+        drift_report=Path(os.getenv("DRIFT_REPORT", "monitoring/drift_report.html")),
+    )

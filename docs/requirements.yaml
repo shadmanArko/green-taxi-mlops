@@ -63,21 +63,21 @@ functional:
   - id: FR-10
     title: "Evidently report: data and prediction drift, scheduled and on demand"
     owner: Monitoring
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/drift.py, src/greentaxi/traffic.py, infra/compose/compose.yaml]
+    evidence: [tests/test_drift.py::test_drift_detected_on_shifted_batch, tests/test_drift.py::test_no_drift_on_same_distribution]
   - id: FR-11
     title: "Prometheus metrics: traffic, latency, errors, predictions, model version, drift"
     owner: Monitoring
-    status: partial  # API metrics done; drift gauge arrives in Phase 4
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/api.py, monitoring/prometheus.yaml]
+    evidence: [tests/test_api.py::test_drift_metrics_and_endpoints, tests/test_api.py::test_health_ready_model_and_metrics]
   - id: FR-12
     title: "Provisioned Grafana dashboard"
     owner: Monitoring
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [monitoring/grafana/dashboards/green-taxi.json, monitoring/grafana/provisioning/dashboards/dashboard.yaml]
+    evidence: [dashboard provisioned and queried via Grafana API]
   - id: FR-13
     title: "Front end: predict with zone names, model info, live monitoring, drift report"
     owner: Web
@@ -93,9 +93,9 @@ functional:
   - id: FR-15
     title: "Drift-triggered retrain and shifted-batch demo (bonus)"
     owner: MLOps
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/traffic.py]
+    evidence: [tests/test_drift.py::test_drift_detected_on_shifted_batch]
 
 non_functional:
   - id: NFR-01

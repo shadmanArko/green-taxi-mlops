@@ -56,3 +56,23 @@ stages:
       hash: md5
       md5: a2750cc4e2f1c9a7bedc393727162c1f
       size: 423
+  reference:
+    cmd: uv run python -m greentaxi.drift reference --year 2024 --month 1
+    deps:
+    - path: data/raw/green_tripdata_2024-01.parquet
+      hash: md5
+      md5: 33f3af0093a4bea95512fbd0df7f1b84
+      size: 1362284
+    - path: models/model.joblib
+      hash: md5
+      md5: 47df10b5e5d8f6897fd18cb7c285ab13
+      size: 1777432
+    - path: src/greentaxi/drift.py
+      hash: md5
+      md5: fdeca752704151b0e0143c28ffb0b9cc
+      size: 6053
+    outs:
+    - path: monitoring/reference.parquet
+      hash: md5
+      md5: 6446f1a1404706083da9fb223adfee43
+      size: 319771

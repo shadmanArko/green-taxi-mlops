@@ -177,3 +177,9 @@ mlruns/
 .pytest_cache/
 /data/raw/*.parquet
 /models/*.joblib
+
+# Secrets and generated monitoring state
+/secrets/
+monitoring/requests.jsonl
+monitoring/drift_summary.json
+monitoring/drift_report.html

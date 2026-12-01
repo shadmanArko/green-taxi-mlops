@@ -137,3 +137,37 @@ def test_unwritable_prediction_log_does_not_break_serving(tmp_path: Path) -> Non
     with TestClient(api.create_app(lambda: loaded, broken)) as c:
         assert c.post("/predict", json=GOOD).status_code == 200
         assert "taxi_prediction_log_errors_total 1.0" in c.get("/metrics").text
+
+
+def test_drift_metrics_and_endpoints(tmp_path: Path) -> None:
+    summary = tmp_path / "s.json"
+    report = tmp_path / "r.html"
+    summary.write_text(
+        json.dumps(
+            {
+                "drift_detected": True,
+                "drift_share": 0.75,
+                "current_rows": 900,
+                "generated_at": "2026-12-01T10:00:00+00:00",
+                "columns": {"trip_distance": {"score": 5.8}},
+            }
+        )
+    )
+    report.write_text("<html>report</html>")
+    loaded = api.LoadedModel(Fake(), "m", "1")
+    app = api.create_app(lambda: loaded, None, drift_summary=summary, drift_report=report)
+    with TestClient(app) as c:
+        text = c.get("/metrics").text
+        assert "taxi_drift_detected 1.0" in text
+        assert 'taxi_drift_score{column="trip_distance"} 5.8' in text
+        assert c.get("/monitoring/drift").json()["drift_share"] == 0.75
+        assert "report" in c.get("/monitoring/drift/report").text
+
+
+def test_drift_endpoints_404_before_first_run(tmp_path: Path) -> None:
+    loaded = api.LoadedModel(Fake(), "m", "1")
+    app = api.create_app(lambda: loaded, None, drift_summary=tmp_path / "none.json")
+    with TestClient(app) as c:
+        assert c.get("/monitoring/drift").status_code == 404
+        assert c.get("/monitoring/drift/report").status_code == 404
+        assert "taxi_drift" not in c.get("/metrics").text
