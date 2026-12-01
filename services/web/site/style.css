@@ -113,3 +113,15 @@ iframe { width: 100%; height: 640px; border: 1px solid var(--line); border-radiu
 
 a.navlink { color: var(--muted); font-weight: 600; text-decoration: none; padding: 8px 12px; border-radius: 10px; }
 a.navlink:hover { color: var(--ink); background: var(--brand-soft); }
+
+/* ---- when do you leave ---- */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; padding: 3px; background: var(--bg); gap: 2px; }
+.segbtn { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 9px; cursor: pointer; }
+.segbtn:hover { color: var(--ink); }
+.segbtn[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
+.when-box { margin-top: 10px; }
+.when-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; }
+select { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; min-height: 46px; }
+select:focus { border-color: var(--brand); }
+#when-note { margin: 8px 0 0; }
+.fill.info { background: var(--muted); opacity: .55; }

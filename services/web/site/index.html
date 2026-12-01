@@ -9,12 +9,12 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Green Taxi Trip Time">
   <meta property="og:title" content="Green Taxi Trip Time">
-  <meta property="og:description" content="Pick two NYC zones and get a trip-duration estimate. The distance is worked out for you from past Green Taxi trips. Live demo of an end-to-end MLOps system.">
+  <meta property="og:description" content="Pick two NYC zones and a time and get a trip-duration estimate. The distance is worked out for you from past Green Taxi trips. Live demo of an end-to-end MLOps system.">
   <meta property="og:url" content="https://homelab.tailc055f3.ts.net:10000/">
   <meta property="og:image" content="https://homelab.tailc055f3.ts.net:10000/og/home.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Green Taxi Trip Time: pick a pickup and dropoff zone and get an estimated duration, for example 15 minutes from East Harlem North to LaGuardia Airport">
+  <meta property="og:image:alt" content="Green Taxi Trip Time: pick a pickup and dropoff zone and get an estimated duration, for example 18 minutes from East Harlem North to LaGuardia Airport on a Friday at 5 pm">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Green Taxi Trip Time">
   <meta name="twitter:description" content="Pick two NYC zones, get a duration estimate. Live MLOps demo.">
@@ -45,7 +45,7 @@
     <section id="tab-predict" class="panel" aria-labelledby="h-predict">
       <div class="hero">
         <h1 id="h-predict">How long does the ride take?</h1>
-        <p class="lead">Pick where the trip starts and ends. We work out the typical road distance for that route and estimate how long it takes.</p>
+        <p class="lead">Pick where the trip starts and ends, and when. We work out the typical road distance for that route and estimate how long it takes at that time of day.</p>
       </div>
 
       <div class="grid">
@@ -83,6 +83,27 @@
               <input id="dist" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" placeholder="e.g. 9.1">
             </div>
           </div>
+          <div class="field when">
+            <span class="label">When do you leave? <span class="unit">New York time</span></span>
+            <div class="seg" role="radiogroup" aria-label="When do you leave?">
+              <button type="button" class="segbtn" role="radio" aria-checked="true" data-when="now">Now</button>
+              <button type="button" class="segbtn" role="radio" aria-checked="false" data-when="later">Pick day and time</button>
+            </div>
+            <div id="when-box" class="when-box" hidden>
+              <div class="when-grid">
+                <div><label for="day" class="sr">Day of the week</label><select id="day"></select></div>
+                <div><label for="hour" class="sr">Hour of the day</label><select id="hour"></select></div>
+              </div>
+              <div class="presets" aria-label="Typical times">
+                <span>Try:</span>
+                <button type="button" class="chip" data-time="0,8">Morning rush</button>
+                <button type="button" class="chip" data-time="4,17">Friday evening</button>
+                <button type="button" class="chip" data-time="5,1">Late night</button>
+                <button type="button" class="chip" data-time="2,11">Quiet midday</button>
+              </div>
+            </div>
+            <p id="when-note" class="muted small">Using the current time in New York.</p>
+          </div>
           <p id="form-error" class="error" role="alert" hidden></p>
           <button class="primary" id="go" type="submit">Estimate duration</button>
           <div class="presets" aria-label="Examples">
@@ -105,6 +126,7 @@
             <dl class="facts">
               <div><dt>Route</dt><dd id="route">–</dd></div>
               <div><dt>Distance used</dt><dd id="dist-used">–</dd></div>
+              <div><dt>Time used</dt><dd id="time-used">–</dd></div>
               <div><dt>Average speed</dt><dd id="speed">–</dd></div>
               <div><dt>Model</dt><dd id="model">–</dd></div>
             </dl>
@@ -127,7 +149,7 @@
       </div>
       <div class="card">
         <h2>Drift by feature</h2>
-        <p class="muted small">Bar = drift score, marker = alert threshold (PSI 0.2 for numbers, Jensen-Shannon 0.15 for zones).</p>
+        <p class="muted small">Bar = drift score, marker = alert threshold (PSI 0.2 for numbers, Jensen-Shannon 0.15 for zones). Pickup hour and weekday are shown for information: visitors choose them, so they do not count towards the verdict.</p>
         <div id="d-bars" class="bars"><p class="muted">No drift run yet. It runs every 5 minutes once 500 requests have been served.</p></div>
       </div>
       <div class="card">

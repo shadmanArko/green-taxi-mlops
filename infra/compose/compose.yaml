@@ -25,6 +25,7 @@ services:
     build:
       context: ../..
       dockerfile: services/api/Dockerfile
+      target: api
     image: green-taxi-api:dev
     ports: ["127.0.0.1:8000:8000"]
     environment: *app-env
@@ -50,7 +51,13 @@ services:
 
   drift:
     <<: *hardening
-    image: green-taxi-api:dev
+    # The drift job needs Evidently, which the slim serving image does not have: use the monitor image
+    # (it also carries the reference data).
+    build:
+      context: ../..
+      dockerfile: services/api/Dockerfile
+      target: monitor
+    image: green-taxi-monitor:dev
     depends_on: [api]
     environment: *app-env
     entrypoint: ["sh", "-c"]
@@ -58,7 +65,6 @@ services:
     command:
       - "while true; do python -m greentaxi.drift run --last-n 5000 || echo drift run failed; sleep 300; done"
     volumes:
-      - ../../monitoring/reference.parquet:/reference/reference.parquet:ro
       - api-data:/data
     tmpfs: ["/tmp:size=256m"]
     pids_limit: 200

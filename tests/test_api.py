@@ -171,3 +171,44 @@ def test_drift_endpoints_404_before_first_run(tmp_path: Path) -> None:
         assert c.get("/monitoring/drift").status_code == 404
         assert c.get("/monitoring/drift/report").status_code == 404
         assert "taxi_drift" not in c.get("/metrics").text
+
+
+def test_given_time_is_used_logged_and_echoed(tmp_path: Path) -> None:
+    seen: list[dict[str, object]] = []
+
+    class Spy:
+        def predict(self, x: list[dict[str, object]]) -> list[float]:
+            seen.extend(x)
+            return [10.0 for _ in x]
+
+    loaded = api.LoadedModel(Spy(), "m", "1")
+    app = api.create_app(lambda: loaded, tmp_path / "log.jsonl")
+    with TestClient(app) as c:
+        r = c.post("/predict", json={**GOOD, "hour": 8, "weekday": 1})
+    assert r.status_code == 200
+    assert (seen[0]["hour"], seen[0]["weekday"]) == (8, 1)
+    row = json.loads((tmp_path / "log.jsonl").read_text().splitlines()[0])
+    assert (row["hour"], row["weekday"]) == (8, 1)
+
+
+def test_missing_time_means_now_in_new_york_and_is_logged(tmp_path: Path) -> None:
+    with make(tmp_path) as c:
+        assert c.post("/predict", json=GOOD).status_code == 200
+    row = json.loads((tmp_path / "log.jsonl").read_text().splitlines()[0])
+    assert 0 <= row["hour"] <= 23 and 0 <= row["weekday"] <= 6
+
+
+def test_time_must_be_complete_and_in_range(tmp_path: Path) -> None:
+    with make(tmp_path) as c:
+        assert c.post("/predict", json={**GOOD, "hour": 8}).status_code == 422  # weekday missing
+        assert c.post("/predict", json={**GOOD, "weekday": 2}).status_code == 422  # hour missing
+        assert c.post("/predict", json={**GOOD, "hour": 24, "weekday": 2}).status_code == 422
+        assert c.post("/predict", json={**GOOD, "hour": 8, "weekday": 7}).status_code == 422
+        assert c.post("/predict", json={**GOOD, "hour": -1, "weekday": 0}).status_code == 422
+    assert not (tmp_path / "log.jsonl").exists()
+
+
+def test_resolve_time_prefers_the_given_time() -> None:
+    assert api.resolve_time(17, 4) == (17, 4, "given")
+    hour, weekday, source = api.resolve_time(None, None)
+    assert source == "now" and 0 <= hour <= 23 and 0 <= weekday <= 6

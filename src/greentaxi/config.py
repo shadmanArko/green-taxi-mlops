@@ -11,7 +11,9 @@ PICKUP_TS = "lpep_pickup_datetime"
 DROPOFF_TS = "lpep_dropoff_datetime"
 CATEGORICAL = ["PULocationID", "DOLocationID"]
 NUMERIC = ["trip_distance"]
-FEATURES = [*CATEGORICAL, *NUMERIC]
+# When the trip starts, New York time (TLC timestamps are local): hour 0-23, weekday 0=Monday.
+TIME = ["hour", "weekday"]
+FEATURES = [*CATEGORICAL, *NUMERIC, *TIME]
 TARGET = "duration"
 
 REQUIRED_RAW_COLUMNS = [PICKUP_TS, DROPOFF_TS, *CATEGORICAL, *NUMERIC]

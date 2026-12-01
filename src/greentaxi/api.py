@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
 import joblib
 import pandas as pd
@@ -36,10 +37,22 @@ from greentaxi.schemas import (
     Prediction,
     RoutePrediction,
     RouteRequest,
+    TimeSource,
     TripFeatures,
 )
 
 log = logging.getLogger("greentaxi.api")
+NEW_YORK = ZoneInfo("America/New_York")  # the TLC timestamps the model learned from are local time
+
+
+def resolve_time(hour: int | None, weekday: int | None) -> tuple[int, int, TimeSource]:
+    """The pickup time to use: what the caller gave, else right now in New York."""
+    if hour is not None and weekday is not None:
+        return hour, weekday, "given"
+    now = datetime.now(NEW_YORK)
+    return now.hour, now.weekday(), "now"
+
+
 RELOAD_SECONDS = 30.0
 
 
@@ -258,7 +271,12 @@ def create_app(
             metrics.set_model(model)
         return model
 
+    def with_time(trip: TripFeatures) -> TripFeatures:
+        hour, weekday, _ = resolve_time(trip.hour, trip.weekday)
+        return trip.model_copy(update={"hour": hour, "weekday": weekday})
+
     def run(rows: list[TripFeatures], model: LoadedModel) -> list[float]:
+        rows = [with_time(r) for r in rows]  # log and score exactly the time that was used
         try:
             frame = pd.DataFrame([r.model_dump() for r in rows])
             preds = [float(p) for p in model.predictor.predict(preprocess.to_records(frame))]
@@ -319,16 +337,22 @@ def create_app(
     def predict_route(body: RouteRequest) -> RoutePrediction:
         dist = route_distance(body.PULocationID, body.DOLocationID, body.trip_distance)
         model = current()
+        hour, weekday, time_source = resolve_time(body.hour, body.weekday)
         trip = TripFeatures(
             PULocationID=body.PULocationID,
             DOLocationID=body.DOLocationID,
             trip_distance=dist.distance_miles,
+            hour=hour,
+            weekday=weekday,
         )
         (pred,) = run([trip], model)
         return RoutePrediction(
             duration_minutes=round(pred, 2),
             model_name=model.name,
             model_version=model.version,
+            hour=hour,
+            weekday=weekday,
+            time_source=time_source,
             **dist.model_dump(),
         )
 

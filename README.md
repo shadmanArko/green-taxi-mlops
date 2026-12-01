@@ -17,15 +17,15 @@ requirements first, [ADRs](docs/adr/README.md), tests, a real pipeline, and a pu
 
 ## What it does
 
-Pick two zones; the API works out the typical road distance for that route from past trips and predicts the duration.
+Pick two zones and when you leave (now by default); the API works out the typical road distance for that route from past trips and predicts the duration at that time of the week.
 
 | Pickup to dropoff | Distance (derived) | Estimate |
 |---|---|---|
-| East Harlem North to Upper East Side North | 2.0 mi (942 past trips) | about 12 min |
-| East Harlem North to LaGuardia Airport | 6.7 mi (145 past trips) | about 15 min |
+| East Harlem North to Upper East Side North | 2.0 mi (942 past trips) | 14 min (Friday 17:00) · 9 min (Saturday 01:00) |
+| East Harlem North to LaGuardia Airport | 6.7 mi (145 past trips) | 18 min (Friday 17:00) · 13 min (Saturday 01:00) |
 
 Entering a known metered distance is optional and slightly more accurate. See the [model card](docs/model-card.md) for honest
-accuracy numbers and limits (for example: Green taxis rarely serve Midtown, so those routes are map-based guesses).
+accuracy numbers and limits (for example: Green taxis rarely serve Midtown, so those routes are map-based guesses; the model knows hour and weekday but not traffic, weather or holidays).
 
 ## Architecture
 
@@ -56,10 +56,11 @@ More: [architecture](docs/architecture.md) | [deployment runbook](docs/deploymen
 | Model | RMSE (min) | MAE (min) | R2 |
 |---|---|---|---|
 | Mean baseline | 8.88 | 6.46 | 0.00 |
-| Linear regression | 5.59 | 3.81 | 0.60 |
-| **LightGBM (served)** | **5.32** | **3.57** | **0.64** |
+| Linear regression | 5.57 | 3.78 | 0.61 |
+| **LightGBM (served)** | **5.00** | **3.26** | **0.68** |
 
-Scored with the route distances users actually get. With a real metered distance the same model reaches RMSE 4.65 / MAE 3.21.
+Scored with the route distances users actually get. With a real metered distance the same model reaches RMSE 4.27 / MAE 2.84. Adding the pickup
+hour and weekday took RMSE from 5.32 to 5.00 ([ADR-0012](docs/adr/0012-time-of-day-as-an-input.md)).
 How the numbers moved as the design changed is recorded in [ADR-0008](docs/adr/0008-distance-derived-from-zones.md) and
 [ADR-0009](docs/adr/0009-train-on-route-distances.md).
 

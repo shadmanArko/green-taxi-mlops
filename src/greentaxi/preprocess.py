@@ -21,6 +21,8 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     ].between(config.MIN_DISTANCE, config.MAX_DISTANCE)
     out = out.loc[keep].copy()
     out[config.CATEGORICAL] = out[config.CATEGORICAL].astype(str)
+    out["hour"] = out[config.PICKUP_TS].dt.hour
+    out["weekday"] = out[config.PICKUP_TS].dt.dayofweek
     return out[[config.PICKUP_TS, *config.FEATURES, config.TARGET]]
 
 

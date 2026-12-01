@@ -31,6 +31,9 @@ SUMMARY_PATH = Path(os.getenv("DRIFT_SUMMARY", "monitoring/drift_summary.json"))
 REPORT_PATH = Path(os.getenv("DRIFT_REPORT", "monitoring/drift_report.html"))
 
 PREDICTION = "prediction"
+# "When" columns are scored and shown but do not count towards dataset drift: visitors choose the
+# hour themselves, so a different mix of hours is a different audience, not a new environment.
+INFORMATIONAL = frozenset(config.TIME)
 MIN_ROWS = 500
 TOP_ZONES = 25  # rarer zones are pooled as 'other': 260 sparse categories make JS noisy
 PSI_THRESHOLD = 0.2
@@ -70,7 +73,8 @@ def build_reference(model_path: Path, data_path: Path, out: Path = REFERENCE_PAT
 def _typed(df: pd.DataFrame) -> pd.DataFrame:
     out = df[[*config.FEATURES, PREDICTION]].copy()
     out[config.CATEGORICAL] = out[config.CATEGORICAL].astype(str)
-    out[[*config.NUMERIC, PREDICTION]] = out[[*config.NUMERIC, PREDICTION]].astype(float)
+    numeric = [*config.NUMERIC, *config.TIME, PREDICTION]
+    out[numeric] = out[numeric].astype(float)
     return out
 
 
@@ -89,6 +93,10 @@ def load_current(log: Path, last_n: int | None = None) -> pd.DataFrame:
     df = pd.read_json(log, lines=True)
     if last_n:
         df = df.tail(last_n)
+    if "ts" in df:  # rows logged before pickup time existed: derive it from the request timestamp
+        local = pd.to_datetime(df["ts"], utc=True).dt.tz_convert("America/New_York")
+        for col, derived in (("hour", local.dt.hour), ("weekday", local.dt.dayofweek)):
+            df[col] = df[col].fillna(derived) if col in df else derived
     return _typed(df)
 
 
@@ -102,7 +110,8 @@ def analyse(
     ref, cur = _pool_zones(ref, cur)
 
     definition = DataDefinition(
-        numerical_columns=[*config.NUMERIC, PREDICTION], categorical_columns=config.CATEGORICAL
+        numerical_columns=[*config.NUMERIC, *config.TIME, PREDICTION],
+        categorical_columns=config.CATEGORICAL,
     )
     report = Report(
         [
@@ -129,9 +138,10 @@ def analyse(
                 "method": cfg["method"],
                 "threshold": cfg["threshold"],
                 "drifted": score >= cfg["threshold"],
+                "counts": cfg["column"] not in INFORMATIONAL,
             }
-    drifted = sum(c["drifted"] for c in columns.values())
-    share = drifted / len(columns)
+    counting = [c for c in columns.values() if c["counts"]]
+    share = sum(c["drifted"] for c in counting) / len(counting)
     if html_out:
         html_out.parent.mkdir(parents=True, exist_ok=True)
         snapshot.save_html(str(html_out))

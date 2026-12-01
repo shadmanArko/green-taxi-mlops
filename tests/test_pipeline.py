@@ -38,6 +38,15 @@ def test_clean_applies_rules_and_types() -> None:
     assert out["PULocationID"].map(type).eq(str).all()
 
 
+def test_clean_derives_pickup_hour_and_weekday() -> None:
+    out = preprocess.clean(synthetic())
+    ts = pd.to_datetime(out[config.PICKUP_TS])
+    assert (out["hour"] == ts.dt.hour).all() and (out["weekday"] == ts.dt.dayofweek).all()
+    assert out["hour"].between(0, 23).all() and out["weekday"].between(0, 6).all()
+    records = preprocess.to_records(out.head(2))
+    assert {"hour", "weekday", "trip_distance", "PULocationID", "DOLocationID"} == set(records[0])
+
+
 def test_clean_does_not_mutate_input() -> None:
     df = synthetic()
     before = df.copy()

@@ -142,3 +142,21 @@ def test_serving_features_replace_the_metered_distance() -> None:
     )
     # the target never changes
     assert (train_route["duration"].values == raw_train["duration"].values).all()
+
+
+def test_predict_route_reports_the_time_it_used(tmp_path: Path) -> None:
+    with client(tmp_path) as c:
+        given = c.post(
+            "/predict/route",
+            json={"PULocationID": 161, "DOLocationID": 138, "hour": 17, "weekday": 4},
+        ).json()
+        now = c.post("/predict/route", json={"PULocationID": 161, "DOLocationID": 138}).json()
+    assert (given["hour"], given["weekday"], given["time_source"]) == (17, 4, "given")
+    assert now["time_source"] == "now" and 0 <= now["hour"] <= 23
+    assert given["schema_version"] == "2"
+
+
+def test_predict_route_rejects_half_a_time(tmp_path: Path) -> None:
+    with client(tmp_path) as c:
+        r = c.post("/predict/route", json={"PULocationID": 161, "DOLocationID": 138, "hour": 9})
+    assert r.status_code == 422

@@ -126,6 +126,13 @@ functional:
     implemented_in: [infra/gateway/Caddyfile, infra/gateway/preview/index.html, infra/gateway/preview/engineering.html, tools/make_og_images.py]
     evidence: [tests/test_link_previews.py::test_gateway_answers_crawlers_from_static_files, crawler user-agents tested against the gateway while everything was asleep]
 
+  - id: FR-20
+    title: "Estimate depends on the time of day: optional pickup hour and weekday (New York time), default now"
+    owner: ML
+    status: done
+    implemented_in: [src/greentaxi/preprocess.py, src/greentaxi/schemas.py, src/greentaxi/api.py, services/web/site/app.js]
+    evidence: [tests/test_api.py::test_given_time_is_used_logged_and_echoed, tests/test_api.py::test_time_must_be_complete_and_in_range, reports/train_metrics.json]
+
 non_functional:
   - id: NFR-01
     title: "Reproducible: uv sync --locked, Python 3.13, dvc repro rebuilds data to model"

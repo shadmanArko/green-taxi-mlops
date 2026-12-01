@@ -92,7 +92,7 @@ def test_og_image_numbers_are_current() -> None:
         "adrs": req["counts"]["adrs"],
         "tests": req["counts"]["tests"],
     }
-    assert used == now, "run: uv run python tools/make_og_images.py"
+    assert {k: used[k] for k in now} == now, "run: uv run python tools/make_og_images.py"
 
 
 def test_gateway_image_ships_the_preview_files() -> None:

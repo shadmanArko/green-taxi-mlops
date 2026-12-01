@@ -98,7 +98,31 @@ def chip(d: ImageDraw.ImageDraw, x: int, y: int, label: str, fill, ink) -> int:
     return x + w + 12
 
 
-def home() -> Image.Image:
+def example() -> dict[str, object]:
+    """The card's example, computed by the packaged model so the picture can never lie."""
+    import joblib
+
+    from greentaxi import config, routes
+
+    dist = routes.RouteDistances.load(ROOT / "models/route_distances.json").estimate(74, 138)
+    model = joblib.load(ROOT / config.MODELS_DIR / "model.joblib")
+    row = [
+        {
+            "PULocationID": "74",
+            "DOLocationID": "138",
+            "trip_distance": dist.miles,
+            "hour": 17,
+            "weekday": 4,
+        }
+    ]
+    return {
+        "miles": dist.miles,
+        "trips": dist.trips,
+        "minutes": round(float(model.predict(row)[0])),
+    }
+
+
+def home(ex: dict[str, object]) -> Image.Image:
     img, d = canvas()
     brand(d)
     f = font(FONT_BOLD, 76)
@@ -106,28 +130,33 @@ def home() -> Image.Image:
         text(d, (64, 150 + i * 92), line, f, INK)
     for i, line in enumerate(
         [
-            "Pick two NYC zones and get a",
-            "duration estimate. The distance",
-            "is worked out for you.",
+            "Pick two NYC zones and a time.",
+            "Get a duration estimate; the",
+            "distance is worked out for you.",
         ]
     ):
         text(d, (64, 436 + i * 40), line, font(FONT_REG, 30), MUTED)
     footer(d, "Live demo")
     # mock prediction card
-    rrect(d, (700, 90, 1136, 536), 28, fill=SURFACE, outline=LINE, width=2)
-    lab, val = font(FONT_BOLD, 20), font(FONT_REG, 28)
-    text(d, (736, 124), "PICKUP ZONE", lab, MUTED)
-    rrect(d, (736, 156, 1100, 208), 12, fill=(14, 21, 18), outline=LINE, width=2)
-    text(d, (754, 168), "East Harlem North", val, INK)
-    text(d, (736, 228), "DROPOFF ZONE", lab, MUTED)
-    rrect(d, (736, 260, 1100, 312), 12, fill=(14, 21, 18), outline=LINE, width=2)
-    text(d, (754, 272), "LaGuardia Airport", val, INK)
-    rrect(d, (736, 334, 1100, 388), 12, fill=GREEN_SOFT, outline=LINE, width=1)
-    text(d, (754, 346), "6.7 mi", font(FONT_BOLD, 28), GREEN)
-    text(d, (850, 351), "from 145 past trips", font(FONT_REG, 22), MUTED)
-    text(d, (736, 408), "ESTIMATED DURATION", lab, MUTED)
-    text(d, (736, 432), "15", font(FONT_BOLD, 84), GREEN)
-    text(d, (864, 486), "min", font(FONT_BOLD, 34), MUTED)
+    rrect(d, (700, 90, 1136, 540), 28, fill=SURFACE, outline=LINE, width=2)
+    lab, val = font(FONT_BOLD, 19), font(FONT_REG, 26)
+    field = (14, 21, 18)
+    text(d, (736, 110), "PICKUP ZONE", lab, MUTED)
+    rrect(d, (736, 136, 1100, 180), 12, fill=field, outline=LINE, width=2)
+    text(d, (752, 144), "East Harlem North", val, INK)
+    text(d, (736, 194), "DROPOFF ZONE", lab, MUTED)
+    rrect(d, (736, 220, 1100, 264), 12, fill=field, outline=LINE, width=2)
+    text(d, (752, 228), "LaGuardia Airport", val, INK)
+    text(d, (736, 278), "WHEN, NEW YORK TIME", lab, MUTED)
+    rrect(d, (736, 304, 1100, 348), 12, fill=field, outline=LINE, width=2)
+    text(d, (752, 312), "Friday 17:00", val, INK)
+    rrect(d, (736, 364, 1100, 408), 12, fill=GREEN_SOFT, outline=LINE, width=1)
+    text(d, (752, 371), f"{ex['miles']} mi", font(FONT_BOLD, 26), GREEN)
+    text(d, (846, 376), f"from {ex['trips']} past trips", font(FONT_REG, 20), MUTED)
+    text(d, (736, 424), "ESTIMATED DURATION", lab, MUTED)
+    text(d, (736, 446), str(ex["minutes"]), font(FONT_BOLD, 76), GREEN)
+    minutes_w = int(d.textlength(str(ex["minutes"]), font=font(FONT_BOLD, 76)) / S)
+    text(d, (736 + minutes_w + 14, 494), "min", font(FONT_BOLD, 30), MUTED)
     return img.resize((W // S, H // S), Image.LANCZOS)
 
 
@@ -211,7 +240,7 @@ def engineering(n: dict[str, int]) -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    home().save(OUT / "home.png", optimize=True)
+    home(example()).save(OUT / "home.png", optimize=True)
     n = counts()
     engineering(n).save(OUT / "engineering.png", optimize=True)
     (OUT / "meta.json").write_text(

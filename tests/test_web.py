@@ -95,3 +95,12 @@ def test_zone_picker_is_an_accessible_combobox_not_a_datalist() -> None:
 def test_app_links_to_the_engineering_page() -> None:
     assert 'href="engineering.html"' in HTML
     assert (SITE / "engineering.html").exists()
+
+
+def test_leave_control_sends_hour_and_weekday_only_when_chosen() -> None:
+    assert 'data-when="now"' in HTML and 'data-when="later"' in HTML
+    assert 'id="day"' in HTML and 'id="hour"' in HTML and 'id="time-used"' in HTML
+    # "now" omits the fields (the API then uses the current New York time); "later" sends both
+    assert "payload.hour = " in JS and "payload.weekday = " in JS and "if (laterOn())" in JS
+    assert 'aria-checked="true" data-when="now"' in HTML  # the default is now
+    assert "America/New_York" in JS

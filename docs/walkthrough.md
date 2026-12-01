@@ -6,8 +6,9 @@ A script for showing the project end to end, from the public site to the pipelin
 
 1. Open the link. If nothing was used for 15 minutes you see the self-refreshing "waking up" page for a few seconds: that is **scale-to-zero**.
 2. **Predict:** the form opens with East Harlem North to Upper East Side North. Note the distance box: *filled in for you*, "typical road distance from 942 past trips".
-   Click **To LaGuardia**: 6.7 mi from 145 trips, about 15 min, with the typical error (+/- 3.2 min) shown.
-3. Pick **Midtown Center** as pickup: the note changes to "estimated from the position of the two zones" and the typical error grows to about 6 minutes.
+   Click **To LaGuardia**: 6.7 mi from 145 trips, about 14 min on a typical weekday, with the typical error (+/- 2.9 min) shown.
+   Open **Leave: Pick day and time** and try *Friday evening* (about 18 min) then *Late night* (about 13 min): the same route, a different time of the week.
+3. Pick **Midtown Center** as pickup: the note changes to "estimated from the position of the two zones" and the typical error grows to about 6 minutes (5.7).
    *Why:* Green taxis rarely serve Midtown, so there is no route history ([model card](model-card.md)).
 4. Tick **I know the metered distance** to override the derived value.
 
@@ -27,7 +28,7 @@ It says "collecting data" until 500 requests are logged; to see drift, replay tr
 
 ```bash
 uv sync && make train                 # ingest -> train -> reference -> route evaluation (DVC)
-cat reports/train_metrics.json        # baseline 8.88, linear 5.59, LightGBM 5.32 RMSE
+cat reports/train_metrics.json        # baseline 8.88, linear 5.57, LightGBM 5.00 RMSE
 make promote                          # champion/challenger gate; a worse model is refused
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # every run: params, metrics, data hash, model
 ```

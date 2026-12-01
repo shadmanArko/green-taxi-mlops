@@ -5,12 +5,12 @@ stages:
     deps:
     - path: src/greentaxi/config.py
       hash: md5
-      md5: ac6b57d61a39e2ba94474a0653d4f6db
-      size: 986
+      md5: dd8c52220123c079287f53de111bbb51
+      size: 1115
     - path: src/greentaxi/ingest.py
       hash: md5
-      md5: 31a49da8ad7b27536b35f72f2928c992
-      size: 3085
+      md5: fbf7c80cd38c2c9b2698a85414a2bfbe
+      size: 3090
     outs:
     - path: data/raw/green_tripdata_2024-01.manifest.json
       hash: md5
@@ -29,8 +29,8 @@ stages:
       size: 1362284
     - path: src/greentaxi/config.py
       hash: md5
-      md5: ac6b57d61a39e2ba94474a0653d4f6db
-      size: 986
+      md5: dd8c52220123c079287f53de111bbb51
+      size: 1115
     - path: src/greentaxi/metrics.py
       hash: md5
       md5: 60d6d4635677a60093ec370098ec3c57
@@ -41,8 +41,8 @@ stages:
       size: 1055
     - path: src/greentaxi/preprocess.py
       hash: md5
-      md5: 271b913e26671fc1713d69d1ed2e0db9
-      size: 1577
+      md5: 3cb1bcf59f03a4da7c1b3630d2b7fca6
+      size: 1681
     - path: src/greentaxi/routes.py
       hash: md5
       md5: cc435a450b6c171d145048dfd5b1c191
@@ -58,20 +58,20 @@ stages:
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: a3a1d26615c721fc67b6d0eb46ca244e
-      size: 1784227
+      md5: 5ae1d16d76ff5f670a0553358d725cc7
+      size: 1766474
     - path: models/model_metadata.json
       hash: md5
-      md5: d6befb380b47e89037220aaeb96ce2d9
-      size: 383
+      md5: 3ac8e3ee45246ab73a97e892a10b5990
+      size: 410
     - path: models/route_distances.json
       hash: md5
       md5: b0cc98a2df7ebc415eaa21cad59a8999
       size: 17194
     - path: reports/train_metrics.json
       hash: md5
-      md5: be0753e276d40da50adbce80e6c49bdf
-      size: 424
+      md5: f43e463ed9c76e026befb0f983b65022
+      size: 423
   reference:
     cmd: uv run python -m greentaxi.drift reference --year 2024 --month 1
     deps:
@@ -81,12 +81,12 @@ stages:
       size: 1362284
     - path: models/model.joblib
       hash: md5
-      md5: a3a1d26615c721fc67b6d0eb46ca244e
-      size: 1784227
+      md5: 5ae1d16d76ff5f670a0553358d725cc7
+      size: 1766474
     - path: src/greentaxi/drift.py
       hash: md5
-      md5: 6ae5a6cd41395d7d51206c5f6090bd0a
-      size: 6230
+      md5: 4751715bb6bea992cfa620b62d4c3378
+      size: 7715
     - path: src/greentaxi/routes.py
       hash: md5
       md5: cc435a450b6c171d145048dfd5b1c191
@@ -94,8 +94,8 @@ stages:
     outs:
     - path: monitoring/reference.parquet
       hash: md5
-      md5: 893edde2da0763a3e550a3afef54b061
-      size: 267191
+      md5: c9f04fda701a5521496b19a8efb4a7a8
+      size: 385311
   routes:
     cmd: uv run python -m greentaxi.routes --year 2024 --month 1
     deps:
@@ -133,8 +133,8 @@ stages:
       size: 1362284
     - path: models/model.joblib
       hash: md5
-      md5: a3a1d26615c721fc67b6d0eb46ca244e
-      size: 1784227
+      md5: 5ae1d16d76ff5f670a0553358d725cc7
+      size: 1766474
     - path: src/greentaxi/routes.py
       hash: md5
       md5: cc435a450b6c171d145048dfd5b1c191
@@ -146,5 +146,5 @@ stages:
     outs:
     - path: reports/route_eval.json
       hash: md5
-      md5: beae9d12e0e45d066b0d7302991bcfe8
+      md5: d274dd25386cbfc82bd3b4971d4ddfb1
       size: 293

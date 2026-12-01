@@ -7,7 +7,7 @@ Components agree only on small contracts, never on each other's code:
 | Contract | Defined in | Between |
 |---|---|---|
 | Raw data schema (required columns/types) | `ingest.py` | TLC files and the pipeline |
-| Feature schema `TripFeatures` / `RouteRequest` | `schemas.py` ([ADR-0002](adr/0002-single-package-contract-coupling.md)) | UI, API, drift job, traffic replay |
+| Feature schema `TripFeatures` / `RouteRequest` (zones, distance, optional hour and weekday, schema version 2) | `schemas.py` ([ADR-0002](adr/0002-single-package-contract-coupling.md), [ADR-0012](adr/0012-time-of-day-as-an-input.md)) | UI, API, drift job, traffic replay |
 | Route table `route_distances.json` | `routes.py` | training and serving (built from the train split only) |
 | Model artifact `model.joblib` | `models.py` pipelines over dict records | training and API (no train/serve skew: same preprocessing code) |
 | Registry aliases `champion` / `previous` | `promote.py` ([ADR-0004](adr/0004-gated-promotion-with-registry-aliases.md)) | local/CI promotion and the optional registry-serving mode |

@@ -97,6 +97,7 @@
       "did": [
         "Compared a mean baseline, linear regression (from the original notebook) and LightGBM on a temporal split: train on earlier trips, test on the latest 20%, so nothing from the future leaks.",
         "Discovered that typing the distance was unnecessary: derived it from the two zones, measured the accuracy cost (RMSE 4.49 to 5.48), then retrained on the same route distances the API serves (5.32).",
+        "Measured what time of day is worth before building it: pickup hour and weekday cut RMSE from 5.32 to 5.00 and removed the night and evening bias, so they became inputs with a Leave control in the UI.",
         "Prevented leakage in that retraining with out-of-fold route distances, and measured the leaky version to prove the point.",
         "Sliced the errors by distance, borough, time of day and route evidence, and wrote the limits into a model card."
       ],
@@ -110,7 +111,8 @@
       "reqs": [
         "FR-03",
         "FR-04",
-        "FR-16"
+        "FR-16",
+        "FR-20"
       ],
       "adrs": [
         8,
@@ -179,7 +181,8 @@
         "FR-07",
         "FR-08",
         "FR-09",
-        "NFR-04"
+        "NFR-04",
+        "FR-20"
       ],
       "adrs": [
         5,
@@ -201,6 +204,7 @@
       "did": [
         "Zone picker with all 263 zones grouped by borough: opening it always shows every zone, typing filters, choosing one replaces the old value and refreshes the distance.",
         "Distance is filled in automatically with its source (route average or map estimate) and a typical error that matches that source; a manual override stays available.",
+        "A Leave control: Now (New York time, the default) or a chosen day and hour, with quick picks such as morning rush and Friday evening; the result states the time it used.",
         "Model-health page with live drift status, per-feature drift bars and the embedded Evidently report.",
         "Accessible (ARIA combobox, keyboard, reduced motion), light and dark, phone width, and no inline script or style so a strict CSP holds."
       ],
@@ -212,7 +216,8 @@
       ],
       "reqs": [
         "FR-13",
-        "FR-17"
+        "FR-17",
+        "FR-20"
       ],
       "adrs": [
         7
@@ -516,6 +521,11 @@
       "summary": "No more typing miles; measured the accuracy cost, then retrained on route distances."
     },
     {
+      "phase": "+",
+      "title": "Time of day",
+      "summary": "Measured the gain first (RMSE 5.32 to 5.00), then added hour and weekday as features, a Leave control and retrained."
+    },
+    {
       "phase": "6",
       "title": "CI/CD and home lab",
       "summary": "Retrain gate, signed images, scale-to-zero deployment, public link."
@@ -668,9 +678,9 @@
       "x": 398,
       "y": 60,
       "short": "Three models on an honest time split",
-      "purpose": "Trains and compares candidates on features exactly as the API will supply them, and saves the best.",
+      "purpose": "Trains and compares candidates on features exactly as the API will supply them (zones, route distance, pickup hour and weekday), and saves the best.",
       "steps": [
-        "Clean: 1-60 min, 0.1-100 miles",
+        "Clean: 1-60 min, 0.1-100 miles; derive pickup hour and weekday",
         "Temporal split: earlier 80% train, latest 20% test",
         "Route distance per row (out-of-fold for training)",
         "Fit mean baseline, linear regression, LightGBM",
@@ -680,7 +690,7 @@
       "interfaces": [
         [
           "Features",
-          "pickup zone, dropoff zone (one-hot), distance (number)"
+          "pickup zone, dropoff zone (one-hot), distance, pickup hour, pickup weekday (numbers)"
         ],
         [
           "Output",
@@ -698,7 +708,7 @@
         ],
         [
           "Result (RMSE / MAE)",
-          "5.32 / 3.57 min vs baseline 8.88 / 6.46"
+          "5.00 / 3.26 min vs baseline 8.88 / 6.46"
         ],
         [
           "Split",
@@ -918,7 +928,7 @@
         ],
         [
           "Error by source",
-          "observed MAE 3.2 min, estimated 6.2 min"
+          "observed MAE 2.9 min, estimated 5.7 min"
         ]
       ],
       "failure": [
@@ -1025,6 +1035,7 @@
       "steps": [
         "Zone picker lists all 263 zones",
         "UI asks GET /api/distance when both zones are set",
+        "Leave control: now, or a chosen day and hour",
         "POST /api/predict/route on submit",
         "Model-health page reads drift summary and embeds the report",
         "nginx rate limits and enforces the allow-list"
@@ -1065,7 +1076,9 @@
       ],
       "reqs": [
         "FR-13",
-        "NFR-03"
+        "NFR-03",
+        "FR-17",
+        "FR-20"
       ],
       "adrs": [
         7
@@ -1093,14 +1106,15 @@
       "steps": [
         "Validate request (422 on bad input)",
         "Derive route distance (or take override)",
+        "Use the given hour and weekday, or now in New York",
         "Run the pipeline model",
-        "Return minutes, distance, source, model version",
+        "Return minutes, distance, time used, model version",
         "Append request to the log, update metrics"
       ],
       "interfaces": [
         [
           "POST /predict/route",
-          "zones in; minutes, distance, source, version out"
+          "zones (and optional hour, weekday, distance) in; minutes, distance, time used, version out"
         ],
         [
           "GET /distance, /ready, /model, /monitoring/drift",
@@ -1144,7 +1158,8 @@
         "FR-08",
         "FR-09",
         "FR-11",
-        "NFR-04"
+        "NFR-04",
+        "FR-20"
       ],
       "adrs": [
         5,
@@ -1202,6 +1217,10 @@
         [
           "Log cap",
           "20 000 lines"
+        ],
+        [
+          "Time columns",
+          "hour and weekday are scored and shown but do not count towards the verdict (visitors choose them)"
         ]
       ],
       "failure": [
@@ -1426,45 +1445,45 @@
       },
       {
         "name": "Linear regression",
-        "rmse": 5.59,
-        "mae": 3.81
+        "rmse": 5.57,
+        "mae": 3.78
       },
       {
         "name": "LightGBM (served)",
-        "rmse": 5.32,
-        "mae": 3.57
+        "rmse": 5.0,
+        "mae": 3.26
       }
     ],
     "with_true_distance": {
-      "rmse": 4.65,
-      "mae": 3.21
+      "rmse": 4.27,
+      "mae": 2.84
     },
     "by_source": [
       {
         "name": "Route with history",
-        "rmse": 4.61,
-        "mae": 3.17,
+        "rmse": 4.32,
+        "mae": 2.88,
         "share": 0.865
       },
       {
         "name": "Map estimate",
-        "rmse": 8.54,
-        "mae": 6.16,
+        "rmse": 8.11,
+        "mae": 5.72,
         "share": 0.135
       }
     ],
     "by_band": [
       {
         "name": "Short < 1 mi",
-        "rmse": 4.83
+        "rmse": 4.77
       },
       {
         "name": "Medium 1-3 mi",
-        "rmse": 4.7
+        "rmse": 4.46
       },
       {
         "name": "Long >= 3 mi",
-        "rmse": 6.82
+        "rmse": 6.25
       }
     ],
     "operations": {

@@ -13,11 +13,14 @@ AIRPORT_ZONES = [1, 132, 138]  # EWR, JFK, LaGuardia: a plausible real-world shi
 
 
 def sample_trips(data_path: Path, kind: str, n: int, seed: int = config.SEED) -> pd.DataFrame:
-    """Zone pairs only (the API derives distance). Baseline = late-January trips (the held-out
-    test period). Shifted = the same pickups, but every trip ends at an airport."""
+    """Zone pairs plus the real pickup hour and weekday (the API derives distance).
+
+    Baseline = late-January trips (the held-out test period). Shifted = the same pickups at the same
+    times, but every trip ends at an airport.
+    """
     _, test_df = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
-    trips = test_df.sample(min(n, len(test_df)), random_state=seed)[config.CATEGORICAL].copy()
-    trips = trips.astype(int)
+    cols = [*config.CATEGORICAL, "hour", "weekday"]
+    trips = test_df.sample(min(n, len(test_df)), random_state=seed)[cols].copy().astype(int)
     if kind == "shifted":
         trips["DOLocationID"] = [AIRPORT_ZONES[i % len(AIRPORT_ZONES)] for i in range(len(trips))]
     elif kind != "baseline":

@@ -4,7 +4,9 @@
   const $ = (id) => document.getElementById(id);
   // Mean absolute error (minutes) on held-out January trips.
   // by where the distance came from (reports/model_card_stats.json, by_distance_source)
-  const MAE = { observed: 3.2, estimated: 6.2, override: 3.2 };
+  const MAE = { observed: 2.9, estimated: 5.7, override: 2.8 };
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const hh = (h) => `${String(h).padStart(2, "0")}:00`;
   let zones = [];
   const byLabel = new Map();
   const byId = new Map();
@@ -233,6 +235,10 @@
     const pu = resolve($("pu").value), dp = resolve($("do").value);
     if (!pu || !dp) return showError("Choose a pickup and a dropoff zone from the list.");
     const payload = { PULocationID: pu.id, DOLocationID: dp.id };
+    if (laterOn()) {
+      payload.hour = Number($("hour").value); // New York time; omitted = the API uses "now" there
+      payload.weekday = Number($("day").value); // 0 = Monday
+    }
     if (manualOn()) {
       const dist = parseFloat($("dist").value);
       if (!(dist >= 0.1 && dist <= 100)) return showError("Distance must be between 0.1 and 100 miles.");
@@ -268,6 +274,7 @@
     $("range").textContent = `Typically within about ±${mae} min on past trips (${min.toFixed(1)} min exactly)`;
     $("dist-used").textContent = `${res.distance_miles.toFixed(1)} mi · ${{ observed: "route average", estimated: "map estimate", override: "your input" }[res.distance_source]}`;
     $("route").textContent = `${pu.zone} → ${dp.zone}`;
+    $("time-used").textContent = `${DAYS[res.weekday]} ${hh(res.hour)}${res.time_source === "now" ? " (now)" : ""} · New York`;
     const mph = (res.distance_miles / min) * 60;
     $("speed").textContent = `${mph.toFixed(1)} mph`;
     $("model").textContent = `${res.model_name} ${fmtVersion(res.model_version)}`;
@@ -276,6 +283,42 @@
     note.textContent = mph < 4
       ? "That's slower than walking pace: congestion or a very short trip. Treat the estimate with care."
       : mph > 45 ? "Very high average speed for city driving: the distance may be unusual for this route." : "";
+  }
+
+  // ---- when do you leave ----
+  const laterOn = () => $("when-box") && !$("when-box").hidden;
+
+  function newYorkNow() {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    const day = parts.find((p) => p.type === "weekday").value;
+    return { weekday: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(day), hour: Number(parts.find((p) => p.type === "hour").value) };
+  }
+
+  function setWhen(mode) {
+    for (const b of document.querySelectorAll(".segbtn")) b.setAttribute("aria-checked", String(b.dataset.when === mode));
+    $("when-box").hidden = mode !== "later";
+    $("when-note").textContent = mode === "later" ? "Typical trips at this day and hour of the week, New York time." : "Using the current time in New York.";
+    if (mode === "later" && !$("day").dataset.touched) {
+      const n = newYorkNow();
+      $("day").value = String(n.weekday);
+      $("hour").value = String(n.hour);
+    }
+  }
+
+  function initWhen() {
+    DAYS.forEach((d, i) => $("day").append(new Option(d, String(i))));
+    for (let h = 0; h < 24; h++) $("hour").append(new Option(hh(h), String(h)));
+    for (const b of document.querySelectorAll(".segbtn")) b.addEventListener("click", () => setWhen(b.dataset.when));
+    for (const sel of [$("day"), $("hour")]) sel.addEventListener("change", () => { $("day").dataset.touched = "1"; });
+    for (const chip of document.querySelectorAll("[data-time]")) {
+      chip.addEventListener("click", () => {
+        const [d, h] = chip.dataset.time.split(",");
+        $("day").dataset.touched = "1";
+        $("day").value = d;
+        $("hour").value = h;
+        $("form").requestSubmit();
+      });
+    }
   }
 
   // ---- tabs ----
@@ -304,12 +347,13 @@
       row.className = "bar-row";
       const n = document.createElement("span");
       n.className = "name";
-      n.textContent = name === "prediction" ? "predicted duration" : name;
+      const nice = { prediction: "predicted duration", hour: "pickup hour", weekday: "pickup weekday" }[name] || name;
+      n.textContent = c.counts === false ? `${nice} (info only)` : nice;
       const track = document.createElement("div");
       track.className = "track";
       const scale = c.threshold * 2; // threshold sits at the middle of the track
       const fill = document.createElement("div");
-      fill.className = `fill${c.drifted ? " bad" : ""}`;
+      fill.className = `fill${c.counts === false ? " info" : c.drifted ? " bad" : ""}`;
       fill.style.width = `${Math.min(100, (c.score / scale) * 100)}%`;
       const mark = document.createElement("div");
       mark.className = "mark";
@@ -375,6 +419,7 @@
     setZone("do", "Upper East Side North");
     updPu(); updDo();
     refreshDistance();
+    initWhen();
     $("form").addEventListener("submit", submit);
     $("swap").addEventListener("click", () => {
       [$("pu").value, $("do").value] = [$("do").value, $("pu").value];
