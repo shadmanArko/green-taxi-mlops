@@ -50,6 +50,7 @@ def run(
 
     results: dict[str, dict[str, float]] = {}
     fitted = {}
+    lineage: dict[str, dict[str, str]] = {}
     for name in model_names or models.MODEL_NAMES:
         pipeline = models.build(name)
         with mlflow.start_run(run_name=name):
@@ -71,12 +72,20 @@ def run(
             pipeline.fit(x_train, train_df[config.TARGET])
             metrics = evaluate(test_df[config.TARGET], pipeline.predict(x_test))
             mlflow.log_metrics(metrics)
-            mlflow.sklearn.log_model(
+            info = mlflow.sklearn.log_model(
                 pipeline,
                 name="model",
                 serialization_format="skops",
                 skops_trusted_types=TRUSTED_TYPES,
             )
+            active = mlflow.active_run()
+            if active is None:
+                raise RuntimeError("no active MLflow run")
+            lineage[name] = {
+                "run_id": active.info.run_id,
+                "model_uri": info.model_uri,
+                "model_id": info.model_id,
+            }
         results[name] = metrics
         fitted[name] = pipeline
 
@@ -85,7 +94,17 @@ def run(
     reports_dir.mkdir(parents=True, exist_ok=True)
     joblib.dump(fitted[best], models_dir / "model.joblib")
     (models_dir / "model_metadata.json").write_text(
-        json.dumps({"model": best, "data_sha256": data_hash, "features": config.FEATURES}, indent=2)
+        json.dumps(
+            {
+                "model": best,
+                "data_sha256": data_hash,
+                "features": config.FEATURES,
+                "year": year,
+                "month": month,
+                **lineage[best],
+            },
+            indent=2,
+        )
         + "\n"
     )
     (reports_dir / "train_metrics.json").write_text(

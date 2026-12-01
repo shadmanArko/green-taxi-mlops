@@ -41,8 +41,8 @@ stages:
       size: 1577
     - path: src/greentaxi/train.py
       hash: md5
-      md5: 6bc10ba0a3c22edde65ad664b55c5b99
-      size: 3695
+      md5: 766657c89b1c632af931b539df938112
+      size: 4247
     outs:
     - path: models/model.joblib
       hash: md5
@@ -50,8 +50,8 @@ stages:
       size: 1777432
     - path: models/model_metadata.json
       hash: md5
-      md5: c05ca05ee965646f227b835cf8735b5d
-      size: 192
+      md5: 18783056598dce7c0e6875ac52cf43ae
+      size: 383
     - path: reports/train_metrics.json
       hash: md5
       md5: a2750cc4e2f1c9a7bedc393727162c1f

@@ -27,3 +27,16 @@ test: ## Tests with coverage gate
 	uv run pytest
 
 check: lint typecheck test ## Everything CI runs
+
+.PHONY: train promote rollback mlflow-ui
+train: ## Reproduce the DVC pipeline (ingest -> train)
+	uv run dvc repro
+
+promote: ## Gate the latest trained model into @champion
+	uv run python -m greentaxi.promote promote
+
+rollback: ## Point @champion back at @previous
+	uv run python -m greentaxi.promote rollback
+
+mlflow-ui: ## Open the local MLflow UI on :5000
+	uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000

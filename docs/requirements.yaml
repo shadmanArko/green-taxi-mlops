@@ -33,15 +33,15 @@ functional:
   - id: FR-05
     title: "Log params, metrics, data hash and model to MLflow; register with @champion alias"
     owner: MLOps
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/train.py, src/greentaxi/promote.py]
+    evidence: [tests/test_pipeline.py::test_full_lifecycle]
   - id: FR-06
     title: "Promote only if better than the champion; keep previous for rollback"
     owner: MLOps
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/promote.py]
+    evidence: [tests/test_pipeline.py::test_gate_rejects_marginal_gain, tests/test_pipeline.py::test_full_lifecycle]
   - id: FR-07
     title: "POST /predict with validated schema; /health, /ready, /metrics, /docs"
     owner: API

@@ -72,3 +72,56 @@ def test_train_runs_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert (tmp_path / "models" / "model.joblib").exists()
     report = json.loads((tmp_path / "reports" / "train_metrics.json").read_text())
     assert report["best"] in results
+
+
+# --------------------------- promotion gate (Phase 2) --------------------------- #
+from greentaxi import promote  # noqa: E402
+
+
+def test_gate_rejects_marginal_gain() -> None:
+    d = promote.decide({"rmse": 5.0}, {"rmse": 4.99}, {"a": 5.0}, {"a": 4.99})
+    assert not d.promote and "gain" in d.reason
+
+
+def test_gate_rejects_slice_regression() -> None:
+    d = promote.decide({"rmse": 5.0}, {"rmse": 4.0}, {"long": 5.0}, {"long": 5.6})
+    assert not d.promote and "long" in d.reason
+
+
+def test_gate_accepts_clear_win() -> None:
+    assert promote.decide({"rmse": 5.0}, {"rmse": 4.0}, {"a": 5.0}, {"a": 4.0}).promote
+
+
+def _train(tmp_path: Path, names: list[str], data: Path) -> Path:
+    out = tmp_path / "out"
+    train.run(data, 2024, 1, out / "models", out / "reports", model_names=names)
+    return out / "models" / "model_metadata.json"
+
+
+def test_full_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path}/mlflow.db")
+    data = tmp_path / "data.parquet"
+    synthetic(2000).to_parquet(data)
+
+    weak = promote.promote(data, _train(tmp_path, ["mean_baseline"], data))
+    assert weak.promote and weak.reason == "no champion yet"
+
+    strong = promote.promote(data, _train(tmp_path, ["linear_regression"], data))
+    assert strong.promote
+
+    client = promote._connect()
+    champ = client.get_model_version_by_alias(config.REGISTERED_MODEL, "champion")
+    prev = client.get_model_version_by_alias(config.REGISTERED_MODEL, "previous")
+    assert (str(champ.version), str(prev.version)) == ("2", "1")
+
+    # A worse challenger must not displace the champion.
+    worse = promote.promote(data, _train(tmp_path, ["mean_baseline"], data))
+    assert not worse.promote
+    assert (
+        str(client.get_model_version_by_alias(config.REGISTERED_MODEL, "champion").version) == "2"
+    )
+
+    assert promote.rollback() == "1"
+    assert (
+        str(client.get_model_version_by_alias(config.REGISTERED_MODEL, "champion").version) == "1"
+    )
