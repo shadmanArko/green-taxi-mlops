@@ -16,13 +16,19 @@ for _ in $(seq 1 60); do
   curl -fsS localhost:18089/api/ready >/dev/null 2>&1 && break
   sleep 1
 done
-curl -fsS localhost:18089/api/ready | grep -q ready
+ready=$(curl -fsS localhost:18089/api/ready)
+grep -q ready <<<"$ready"
 out=$(curl -fsS -X POST localhost:18089/api/predict/route -H 'Content-Type: application/json' \
   -d '{"PULocationID":74,"DOLocationID":236}')
-echo "$out" | grep -q '"distance_source":"observed"'
-echo "$out" | python3 -c 'import json,sys; m=json.load(sys.stdin)["duration_minutes"]; assert 3 < m < 40, m'
+grep -q '"distance_source":"observed"' <<<"$out"
+python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert 3 < r["duration_minutes"] < 40 and r["time_source"] == "now" and 0 <= r["hour"] <= 23' "$out"
 # The public side must not expose metrics or the batch endpoint.
 [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:18089/api/metrics)" = 404 ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:18089/api/predict/batch -d '{}')" = 404 ]
-curl -fsS localhost:18089/ | grep -q "Green Taxi"
+# Capture first: `curl | grep -q` makes curl fail with exit 23 (broken pipe) once the page outgrows the pipe buffer.
+page=$(curl -fsS localhost:18089/)
+grep -q "Green Taxi" <<<"$page"
+grep -q "og:image" <<<"$page"
+eng=$(curl -fsS localhost:18089/engineering.html)
+grep -q "How it was built" <<<"$eng"
 echo "smoke test passed: $out"
