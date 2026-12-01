@@ -88,7 +88,9 @@ def _pool_zones(ref: pd.DataFrame, cur: pd.DataFrame) -> tuple[pd.DataFrame, pd.
 
 
 def load_current(log: Path, last_n: int | None = None) -> pd.DataFrame:
-    if not log.exists():
+    if (
+        not log.exists() or not log.read_text().strip()
+    ):  # absent or just reset: nothing to judge yet
         return pd.DataFrame(columns=[*config.FEATURES, PREDICTION])
     df = pd.read_json(log, lines=True)
     if last_n:

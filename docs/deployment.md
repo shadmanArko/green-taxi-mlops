@@ -47,6 +47,7 @@ The packages must be public (or the server logged in to GHCR): GitHub -> Package
 | Wake it by hand | `curl -s http://127.0.0.1:8095/api/ready` |
 | Sleep it now | `docker compose -f infra/server/compose.yaml stop` |
 | Run drift now | `infra/server/run-drift.sh` |
+| Forget logged requests after a load test | `infra/server/reset-request-log.sh` (benchmark traffic would otherwise show up as drift) |
 | Stay awake longer | `SABLIER_SESSION_DURATION=1h docker compose -f infra/gateway/compose.yaml up -d` |
 | Take the link down | `sudo tailscale funnel --https=10000 off` |
 | Roll back | `IMAGE_TAG=<previous sha> infra/server/deploy.sh` |

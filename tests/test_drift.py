@@ -74,3 +74,13 @@ def test_trim_log_keeps_newest_lines(tmp_path: Path) -> None:
     assert log.read_text().split() == ["6", "7", "8", "9"]
     assert drift.trim_log(log, 4) == 0  # already small enough
     assert drift.trim_log(tmp_path / "missing", 4) == 0
+
+
+def test_an_empty_or_blank_request_log_means_insufficient_data_not_a_crash(tmp_path: Path) -> None:
+    for content in ("", "\n", "  \n\n"):
+        log = tmp_path / "r.jsonl"
+        log.write_text(content)
+        current = drift.load_current(log)
+        assert current.empty
+        summary = drift.analyse(frame(3000, 1), current, tmp_path / "r.html")
+        assert summary.status == "insufficient_data" and not summary.drift_detected
