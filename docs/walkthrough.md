@@ -58,5 +58,5 @@ explain the threshold choices in [ADR-0006](adr/0006-drift-monitoring-design.md)
 ## 6. Wrap-up (1 min)
 
 - Requirements register with evidence: [requirements.yaml](requirements.yaml).
-- Honest limits: [model card](model-card.md) (Midtown, time of day, Bronx), shared rate-limit bucket and baked-in model ([deployment](deployment.md)).
+- Honest limits: [model card](model-card.md) (Midtown, no live traffic or holidays, Bronx) and the baked-in model ([deployment](deployment.md)).
 - Not done: drift-triggered retraining (the bonus); a live quality metric (true durations are unknown at serving time).

@@ -84,8 +84,13 @@ make traffic                 # replay realistic requests; `make traffic-shifted`
 | Prometheus / Grafana | <http://127.0.0.1:9090> / <http://127.0.0.1:3000> (password in `secrets/grafana_admin_password`) |
 
 ```bash
+# zones only: distance is derived, the time defaults to now in New York
 curl -s -X POST http://127.0.0.1:8000/predict/route -H 'Content-Type: application/json' \
   -d '{"PULocationID": 74, "DOLocationID": 236}'
+
+# a chosen time (weekday 0 = Monday; give hour and weekday together) and, optionally, a known metered distance
+curl -s -X POST http://127.0.0.1:8000/predict/route -H 'Content-Type: application/json' \
+  -d '{"PULocationID": 74, "DOLocationID": 138, "hour": 17, "weekday": 4, "trip_distance": 7.1}'
 ```
 
 ## Repository layout
@@ -100,7 +105,8 @@ infra/server/       home-lab compose, deploy script, drift/prune timers (systemd
 monitoring/         Prometheus config, provisioned Grafana dashboard, drift reference
 tools/              zone data builders, regression gate, image smoke test, GHCR clean-up, model-card stats,
                     latency check, showcase data and preview-card generators
-tests/              unit, API, web, drift, routes, regression-gate tests
+tests/              unit, API, web, drift, routes, gateway, compose, docs, regression-gate tests
+reports/            metrics from the last pipeline run (train, route evaluation, model-card slices, latency)
 docs/               requirements register, ADRs, architecture, model card, deployment, walkthrough
 .github/workflows/  ci.yml, retrain.yml (reusable), cd.yml, cleanup-images.yml
 dvc.yaml            ingest -> train -> reference, route_eval
@@ -117,8 +123,16 @@ dvc.yaml            ingest -> train -> reference, route_eval
 - **CI/CD:** CI retrains from scratch and fails if the model regresses against the previous commit; CD publishes signed amd64 images
   (SBOM + provenance) to GHCR; Grype scan on the images.
 - **Secure by default:** non-root read-only containers, dropped capabilities, loopback ports, secret files, an API allow-list at the proxy,
-  strict CSP, no default credentials.
+  per-visitor rate limits that header spoofing cannot dodge ([ADR-0013](docs/adr/0013-per-visitor-rate-limiting.md)), strict CSP, no default credentials.
 - **Cheap to run:** scale-to-zero; only a ~50 MB gateway stays up while idle.
+
+## Known limits
+
+- **Time:** the model knows hour and weekday (learned from about 3.5 weeks), not traffic, weather, events or holidays; one month of data.
+- **Coverage:** Green taxis rarely serve Midtown, so routes there use a map-based distance and are about twice as inaccurate ([model card](docs/model-card.md)).
+- **Monitoring:** drift needs 500 logged requests and refreshes every 6 hours; true durations are unknown at serving time, so live accuracy is not measured.
+- **Delivery:** production serves the model baked into the image (the MLflow registry gate runs locally and in CI), and drift-triggered retraining is not implemented.
+- **Public rate limit:** verified for tailnet visitors; for anonymous public visitors it relies on Funnel's documented client-address header ([deployment](docs/deployment.md)).
 
 ## Mapping to the original assignment
 
