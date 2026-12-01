@@ -306,7 +306,7 @@
       "icon": "shield",
       "tagline": "Small public surface, least privilege everywhere.",
       "did": [
-        "The public proxy allows only the routes the UI needs; metrics, batch and docs are not reachable. Prediction is rate limited.",
+        "The public proxy allows only the routes the UI needs; metrics, batch and docs are not reachable. Prediction is rate limited per visitor: the gateway passes on Funnel's client address and visitors cannot spoof it.",
         "Containers run non-root with a read-only filesystem, no capabilities and resource limits; the Docker socket is reachable only through a proxy that can list, inspect, start and stop.",
         "Secrets are files, never environment variables or Git; Grafana has no default password; history is scanned with gitleaks; images with Grype.",
         "Pinned base images (tag and digest), SHA-pinned actions, locked dependencies, Dependabot."
@@ -321,7 +321,8 @@
       ],
       "reqs": [
         "NFR-03",
-        "NFR-07"
+        "NFR-07",
+        "NFR-09"
       ],
       "adrs": [
         7,
@@ -968,7 +969,8 @@
         "Browsers see a self-refreshing waking-up page; API calls wait up to 90 s",
         "Traffic passes through unchanged",
         "15 idle minutes later the group stops",
-        "Link-preview crawlers get a static card without waking anything"
+        "Link-preview crawlers get a static card without waking anything",
+        "The visitor's real address is passed on for per-visitor rate limiting"
       ],
       "interfaces": [
         [
@@ -1048,12 +1050,16 @@
         [
           "Everything else under /api/",
           "404 (metrics, batch, docs are private)"
+        ],
+        [
+          "Visitor identity",
+          "the gateway sets X-Client-IP from Funnel's address (spoof-proof); nginx keys its limits on it"
         ]
       ],
       "params": [
         [
           "Rate limit",
-          "5 req/s, burst 10 on prediction"
+          "5 req/s with burst 10 on prediction, per visitor (not shared)"
         ],
         [
           "CSP",
@@ -1071,14 +1077,15 @@
         ],
         [
           "Rate limited",
-          "HTTP 429 with a friendly message"
+          "HTTP 429 with a friendly message; other visitors are unaffected"
         ]
       ],
       "reqs": [
         "FR-13",
         "NFR-03",
         "FR-17",
-        "FR-20"
+        "FR-20",
+        "NFR-09"
       ],
       "adrs": [
         7

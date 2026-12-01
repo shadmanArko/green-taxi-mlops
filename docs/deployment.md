@@ -71,7 +71,7 @@ query string (for example `?v=2`) or use the platform's debugger. Regenerate the
 
 ## Known limitations
 
-- **One shared rate-limit bucket.** nginx sees the gateway's address for every visitor (Funnel -> Caddy -> nginx), so the 5 requests/s limit is global, not per
-  visitor: one heavy user can briefly 429 others. Fixing it means trusting and forwarding the real client address through Caddy.
+- Rate limits are per visitor ([ADR-0013](adr/0013-per-visitor-rate-limiting.md)); tailnet visitors were verified live, public visitors rely on Tailscale
+  documenting that Funnel sets `X-Forwarded-For` to the client address.
 - Production serves the baked model, not the MLflow registry (ADR-0010).
 - Drift needs >= 500 logged requests and refreshes every 6 hours.

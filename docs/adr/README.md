@@ -16,3 +16,4 @@ Short, numbered records of the decisions that shaped the system (context, decisi
 | [0010](0010-home-lab-scale-to-zero-deployment.md) | Home-lab deployment: scale-to-zero, baked model, public via Tailscale Funnel | Accepted, deployed 2026-12-01 (public link verified end to end) |
 | [0011](0011-link-previews-and-engineering-showcase.md) | Link previews that never wake the app, and a public engineering showcase | Accepted |
 | [0012](0012-time-of-day-as-an-input.md) | Time of day (hour and weekday) as a model input | Accepted |
+| [0013](0013-per-visitor-rate-limiting.md) | Rate limits per visitor behind the gateway | Accepted |

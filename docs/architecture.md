@@ -81,7 +81,7 @@ from `docs/requirements.yaml`, and tests check the page against the repository.
 
 ## Security model
 
-Public surface = the nginx allow-list only (no metrics, no batch, no docs). Containers: non-root, read-only filesystem, no capabilities,
+Public surface = the nginx allow-list only (no metrics, no batch, no docs), rate limited per visitor ([ADR-0013](adr/0013-per-visitor-rate-limiting.md)). Containers: non-root, read-only filesystem, no capabilities,
 resource limits, loopback-only ports. The Docker socket is reachable only through a proxy that permits list/inspect/start/stop. TLS ends at
 Tailscale Funnel; no inbound ports. Supply chain: pinned base images (tag + digest), SHA-pinned actions, locked dependencies, secret scan on
-the full history, image vulnerability scan, signed provenance. Limitation: the rate limit is one shared bucket ([deployment](deployment.md)).
+the full history, image vulnerability scan, signed provenance.

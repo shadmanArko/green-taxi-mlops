@@ -9,6 +9,14 @@
 	admin off
 	auto_https off # TLS is terminated by Tailscale Funnel in front of this
 	order sablier before reverse_proxy
+
+	# Tailscale Funnel sits in front of us on the host and sets X-Forwarded-For to the real visitor
+	# (it replaces anything the visitor sent; verified on the home lab). Trust that header from private
+	# addresses only, and read it right to left, so {client_ip} is the visitor and cannot be spoofed.
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
 }
 
 :8095 {
@@ -43,7 +51,16 @@
 				timeout 90s
 			}
 		}
-		reverse_proxy web:8080
+		reverse_proxy web:8080 {
+			# nginx rate-limits per visitor, not per gateway. header_up replaces whatever the visitor
+			# sent; nginx is reachable only through this gateway, so it can trust the header.
+			header_up X-Client-IP {client_ip}
+			# Tailscale adds the tailnet user's identity to tailnet requests; the app has no use for it.
+			header_up -Tailscale-User-Login
+			header_up -Tailscale-User-Name
+			header_up -Tailscale-User-Profile-Pic
+			header_up -Tailscale-Headers-Info
+		}
 	}
 
 	# Browsers get a "waking up" page that refreshes itself until the site is ready.
@@ -57,6 +74,15 @@
 				refresh_frequency 2s
 			}
 		}
-		reverse_proxy web:8080
+		reverse_proxy web:8080 {
+			# nginx rate-limits per visitor, not per gateway. header_up replaces whatever the visitor
+			# sent; nginx is reachable only through this gateway, so it can trust the header.
+			header_up X-Client-IP {client_ip}
+			# Tailscale adds the tailnet user's identity to tailnet requests; the app has no use for it.
+			header_up -Tailscale-User-Login
+			header_up -Tailscale-User-Name
+			header_up -Tailscale-User-Profile-Pic
+			header_up -Tailscale-Headers-Info
+		}
 	}
 }

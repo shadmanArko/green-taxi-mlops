@@ -391,6 +391,22 @@
    "evidence": [
     "tests/test_requirements.py::test_implemented_paths_exist"
    ]
+  },
+  {
+   "id": "NFR-09",
+   "title": "Rate limits apply per visitor, even behind the scale-to-zero gateway, and cannot be dodged by spoofing headers",
+   "owner": "Security",
+   "status": "done",
+   "implemented_in": [
+    "infra/gateway/Caddyfile",
+    "services/web/nginx.conf",
+    "tools/smoke_images.sh"
+   ],
+   "evidence": [
+    "tests/test_web.py::test_rate_limits_are_keyed_per_visitor_not_per_socket_address",
+    "tests/test_gateway_client_ip.py::test_only_private_peers_are_trusted_and_the_chain_is_read_strictly",
+    "tools/smoke_images.sh"
+   ]
   }
  ],
  "adrs": [
@@ -453,11 +469,16 @@
    "n": 12,
    "title": "Time of day (hour and weekday) as a model input",
    "file": "docs/adr/0012-time-of-day-as-an-input.md"
+  },
+  {
+   "n": 13,
+   "title": "Rate limits per visitor behind the gateway",
+   "file": "docs/adr/0013-per-visitor-rate-limiting.md"
   }
  ],
  "counts": {
-  "adrs": 12,
-  "tests": 98,
+  "adrs": 13,
+  "tests": 102,
   "workflows": 4
  }
 }

@@ -31,4 +31,13 @@ grep -q "Green Taxi" <<<"$page"
 grep -q "og:image" <<<"$page"
 eng=$(curl -fsS localhost:18089/engineering.html)
 grep -q "How it was built" <<<"$eng"
-echo "smoke test passed: $out"
+# Rate limits are per visitor: one client exhausting its bucket must not affect another.
+# (nginx trusts X-Client-IP because only the gateway can reach it; here we play the gateway.)
+call() { curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:18089/api/predict/route \
+  -H 'Content-Type: application/json' -H "X-Client-IP: $1" -d '{"PULocationID":74,"DOLocationID":236}'; }
+burst=$(for _ in $(seq 1 40); do call 203.0.113.10 & done; wait)
+limited=$(grep -c 429 <<<"$burst" || true)
+[ "$limited" -ge 10 ]                      # the noisy visitor is limited ...
+[ "$(call 203.0.113.11)" = 200 ]           # ... a different visitor is not
+[ "$(call 2001:db8::7)" = 200 ]            # IPv6 visitors work too
+echo "smoke test passed: $out (noisy visitor limited on $limited/40 calls, others unaffected)"

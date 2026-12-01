@@ -104,3 +104,13 @@ def test_leave_control_sends_hour_and_weekday_only_when_chosen() -> None:
     assert "payload.hour = " in JS and "payload.weekday = " in JS and "if (laterOn())" in JS
     assert 'aria-checked="true" data-when="now"' in HTML  # the default is now
     assert "America/New_York" in JS
+
+
+def test_rate_limits_are_keyed_per_visitor_not_per_socket_address() -> None:
+    """Behind the gateway every request has the gateway's address; the key must be the visitor's."""
+    zones = re.findall(r"limit_req_zone (\S+) zone=", NGINX)
+    assert zones == ["$client_key", "$client_key"], zones
+    assert "map $http_x_client_ip $client_key" in NGINX
+    assert "default $binary_remote_addr;" in NGINX  # no header (local dev): fall back to the socket
+    # only plausible address characters are accepted as a key (no header-injection tricks)
+    assert '"~^[0-9A-Fa-f:.]{3,45}$" $http_x_client_ip;' in NGINX

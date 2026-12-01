@@ -182,3 +182,9 @@ non_functional:
     status: done
     implemented_in: [docs/]
     evidence: [tests/test_requirements.py::test_implemented_paths_exist]
+  - id: NFR-09
+    title: "Rate limits apply per visitor, even behind the scale-to-zero gateway, and cannot be dodged by spoofing headers"
+    owner: Security
+    status: done
+    implemented_in: [infra/gateway/Caddyfile, services/web/nginx.conf, tools/smoke_images.sh]
+    evidence: [tests/test_web.py::test_rate_limits_are_keyed_per_visitor_not_per_socket_address, tests/test_gateway_client_ip.py::test_only_private_peers_are_trusted_and_the_chain_is_read_strictly, tools/smoke_images.sh]
