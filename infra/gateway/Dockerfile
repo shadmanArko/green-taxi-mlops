@@ -19,6 +19,8 @@ COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 # capability, and we listen on 8090 anyway: remove it.
 RUN setcap -r /usr/bin/caddy 2>/dev/null || true
 COPY Caddyfile /etc/caddy/Caddyfile
+# Static link-preview cards (crawler pages and og images), served without waking the app.
+COPY preview /srv/preview
 ENV XDG_DATA_HOME=/tmp/caddy-data XDG_CONFIG_HOME=/tmp/caddy-config
 USER 10001:10001
 EXPOSE 8095

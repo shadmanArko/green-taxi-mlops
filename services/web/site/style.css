@@ -95,3 +95,21 @@ iframe { width: 100%; height: 640px; border: 1px solid var(--line); border-radiu
   .status { margin-left: 0; } .result { min-height: 280px; }
 }
 @media (prefers-reduced-motion: no-preference) { .fill { transition: width .5s ease; } .primary, .chip, .tab { transition: background .15s, filter .15s; } }
+
+/* ---- zone combobox: opens with every zone, filters as you type ---- */
+.combo { position: relative; }
+.combo input { padding-right: 46px; }
+.combo-btn { position: absolute; top: 0; right: 0; width: 44px; height: 46px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 0 10px 10px 0; }
+.combo-btn:hover { color: var(--brand); }
+.combo-btn svg { transition: transform .15s; }
+.combo.open .combo-btn svg { transform: rotate(180deg); }
+.combo-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); max-height: min(320px, 50vh); overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / .25); overscroll-behavior: contain; }
+.combo-list .grp { position: sticky; top: -6px; margin: 0 -6px; padding: 6px 14px; background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+.combo-list [role="option"] { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+.combo-list [role="option"].active { background: var(--brand-soft); }
+.combo-list [role="option"][aria-selected="true"] { font-weight: 700; color: var(--brand); }
+.combo-list [role="option"][aria-selected="true"]::after { content: "✓"; }
+.combo-list .none { padding: 12px; color: var(--muted); font-size: 14px; }
+
+a.navlink { color: var(--muted); font-weight: 600; text-decoration: none; padding: 8px 12px; border-radius: 10px; }
+a.navlink:hover { color: var(--ink); background: var(--brand-soft); }

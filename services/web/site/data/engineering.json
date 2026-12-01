@@ -1,0 +1,1478 @@
+{
+  "repo": "https://github.com/shadmanArko/green-taxi-mlops",
+  "app": "index.html",
+  "hero_facts": [
+    {
+      "key": "requirements",
+      "label": "requirements, all verified"
+    },
+    {
+      "key": "adrs",
+      "label": "architecture decisions"
+    },
+    {
+      "key": "tests",
+      "label": "automated tests"
+    },
+    {
+      "value": "~6 s",
+      "label": "cold start, 50 MB when idle"
+    }
+  ],
+  "departments": [
+    {
+      "id": "analysis",
+      "name": "Requirements & architecture",
+      "icon": "clipboard",
+      "tagline": "What must the system do, how well, and how do we know?",
+      "did": [
+        "Turned the assignment into a requirements register of functional and non-functional requirements, each with an owner, status, implementing files and evidence.",
+        "A test fails if a requirement points to a file that no longer exists, so the register cannot silently rot.",
+        "Recorded every significant decision as an architecture decision record (context, decision, consequences, measured numbers) in the same change that made it.",
+        "Chose contract-based coupling: components share a schema, an artifact and an alias, never each other's code."
+      ],
+      "tech": [
+        "YAML register",
+        "Markdown ADRs",
+        "Mermaid",
+        "pytest"
+      ],
+      "reqs": [
+        "FR-18",
+        "NFR-05",
+        "NFR-08"
+      ],
+      "adrs": [
+        1,
+        2,
+        3
+      ],
+      "code": [
+        "docs/requirements.yaml",
+        "docs/adr/README.md",
+        "tests/test_requirements.py",
+        "docs/architecture.md"
+      ]
+    },
+    {
+      "id": "data",
+      "name": "Data engineering",
+      "icon": "database",
+      "tagline": "Trustworthy, versioned inputs.",
+      "did": [
+        "Ingest downloads a TLC month over HTTPS only, validates required columns and types into a temporary file and only then lands it; a bad file never stays on disk.",
+        "Every file gets a SHA-256 manifest; the hash is logged on every training run so any model is traceable to exact data.",
+        "A DVC pipeline (ingest, train, reference, route evaluation) reproduces everything with one command.",
+        "Cleaning rules (1-60 min, 0.1-100 miles, zones as categories) live in one module shared by training and serving.",
+        "Built the route-distance table and zone geometry (263 zones) from the TLC shapefile."
+      ],
+      "tech": [
+        "pandas",
+        "pyarrow",
+        "DVC",
+        "TLC parquet + shapefile",
+        "SHA-256"
+      ],
+      "reqs": [
+        "FR-01",
+        "FR-02",
+        "NFR-01"
+      ],
+      "adrs": [
+        8
+      ],
+      "code": [
+        "src/greentaxi/ingest.py",
+        "src/greentaxi/preprocess.py",
+        "src/greentaxi/routes.py",
+        "dvc.yaml",
+        "tools/build_zone_centroids.py"
+      ]
+    },
+    {
+      "id": "ml",
+      "name": "Data science",
+      "icon": "chart",
+      "tagline": "An honest model, not a flattering one.",
+      "did": [
+        "Compared a mean baseline, linear regression (from the original notebook) and LightGBM on a temporal split: train on earlier trips, test on the latest 20%, so nothing from the future leaks.",
+        "Discovered that typing the distance was unnecessary: derived it from the two zones, measured the accuracy cost (RMSE 4.49 to 5.48), then retrained on the same route distances the API serves (5.32).",
+        "Prevented leakage in that retraining with out-of-fold route distances, and measured the leaky version to prove the point.",
+        "Sliced the errors by distance, borough, time of day and route evidence, and wrote the limits into a model card."
+      ],
+      "tech": [
+        "scikit-learn",
+        "LightGBM",
+        "DictVectorizer",
+        "out-of-fold features",
+        "model card"
+      ],
+      "reqs": [
+        "FR-03",
+        "FR-04",
+        "FR-16"
+      ],
+      "adrs": [
+        8,
+        9
+      ],
+      "code": [
+        "src/greentaxi/models.py",
+        "src/greentaxi/train.py",
+        "src/greentaxi/metrics.py",
+        "tools/model_card_stats.py",
+        "docs/model-card.md"
+      ]
+    },
+    {
+      "id": "mlops",
+      "name": "MLOps",
+      "icon": "loop",
+      "tagline": "From experiment to a governed release.",
+      "did": [
+        "Every run logs parameters, metrics, tags, data hash and the model to MLflow.",
+        "A promotion gate registers each candidate and makes it champion only if it beats the current one by 0.5% RMSE with no distance slice more than 5% worse; the previous champion is kept for one-command rollback.",
+        "In CI, a regression gate retrains from scratch and fails the build if the best model is worse than the previous commit's.",
+        "Models are baked into the image: image tag = commit SHA = code + data + model."
+      ],
+      "tech": [
+        "MLflow tracking + registry",
+        "DVC",
+        "skops allow-list",
+        "joblib"
+      ],
+      "reqs": [
+        "FR-05",
+        "FR-06",
+        "FR-14"
+      ],
+      "adrs": [
+        4,
+        9,
+        10
+      ],
+      "code": [
+        "src/greentaxi/promote.py",
+        "tools/check_regression.py",
+        ".github/workflows/retrain.yml",
+        "tests/test_regression_gate.py"
+      ]
+    },
+    {
+      "id": "api",
+      "name": "Software engineering",
+      "icon": "code",
+      "tagline": "A small, strict, observable API.",
+      "did": [
+        "FastAPI with a versioned request schema: zones 1-265, distance 0.1-100 miles, unknown fields rejected, invalid input never logged.",
+        "Public route: zones only. The API derives the distance and reports which source it used and how many past trips back it.",
+        "Internal errors return a generic 500; failures writing the request log are counted but never fail a prediction.",
+        "Hot-reloads the registry champion when running in registry mode; the production image serves the packaged model with no MLflow dependency (image 1.9 GB down to 0.7 GB)."
+      ],
+      "tech": [
+        "FastAPI",
+        "Pydantic",
+        "Uvicorn",
+        "prometheus-client"
+      ],
+      "reqs": [
+        "FR-07",
+        "FR-08",
+        "FR-09",
+        "NFR-04"
+      ],
+      "adrs": [
+        5,
+        10
+      ],
+      "code": [
+        "src/greentaxi/api.py",
+        "src/greentaxi/schemas.py",
+        "tests/test_api.py",
+        "tests/test_routes.py",
+        "services/api/Dockerfile"
+      ]
+    },
+    {
+      "id": "web",
+      "name": "Front end & UX",
+      "icon": "layout",
+      "tagline": "Pick two places, get an answer.",
+      "did": [
+        "Zone picker with all 263 zones grouped by borough: opening it always shows every zone, typing filters, choosing one replaces the old value and refreshes the distance.",
+        "Distance is filled in automatically with its source (route average or map estimate) and a typical error that matches that source; a manual override stays available.",
+        "Model-health page with live drift status, per-feature drift bars and the embedded Evidently report.",
+        "Accessible (ARIA combobox, keyboard, reduced motion), light and dark, phone width, and no inline script or style so a strict CSP holds."
+      ],
+      "tech": [
+        "HTML / CSS / JS (no build)",
+        "nginx unprivileged",
+        "ARIA combobox",
+        "CSP"
+      ],
+      "reqs": [
+        "FR-13",
+        "FR-17"
+      ],
+      "adrs": [
+        7
+      ],
+      "code": [
+        "services/web/site/index.html",
+        "services/web/site/app.js",
+        "services/web/site/style.css",
+        "services/web/nginx.conf",
+        "tests/test_web.py"
+      ]
+    },
+    {
+      "id": "monitoring",
+      "name": "Monitoring & reliability",
+      "icon": "pulse",
+      "tagline": "Know when the world stops looking like the training data.",
+      "did": [
+        "Evidently drift job compares the last 5000 served requests with the training inputs: PSI for distance and prediction, Jensen-Shannon for zones, dataset drift at 50% of columns.",
+        "Tuned thresholds on real replays after Evidently's default p-value tests flagged everything; pooled rare zones that made normal traffic look drifted.",
+        "Refuses to judge below 500 rows: reports insufficient data instead of a false all-clear.",
+        "Prometheus metrics and a provisioned 9-panel Grafana dashboard locally; a deliberate airport-bound batch demonstrates detection."
+      ],
+      "tech": [
+        "Evidently",
+        "Prometheus",
+        "Grafana",
+        "systemd timers"
+      ],
+      "reqs": [
+        "FR-10",
+        "FR-11",
+        "FR-12",
+        "FR-15"
+      ],
+      "adrs": [
+        6
+      ],
+      "code": [
+        "src/greentaxi/drift.py",
+        "src/greentaxi/traffic.py",
+        "monitoring/grafana/dashboards/green-taxi.json",
+        "monitoring/prometheus.yaml",
+        "tests/test_drift.py"
+      ]
+    },
+    {
+      "id": "devops",
+      "name": "DevOps & platform",
+      "icon": "server",
+      "tagline": "Automatic delivery, almost free to run.",
+      "did": [
+        "CI: hooks, strict types, tests with a coverage floor, from-scratch retrain with a regression gate, image build, container smoke test and vulnerability scan.",
+        "CD: four signed images (SBOM and provenance) published to GHCR by commit SHA; the server pulls by SHA and never builds.",
+        "Scale-to-zero on a home lab: only a 50 MB gateway stays up; the first visitor wakes the app in about 6 seconds and it sleeps again after 15 idle minutes.",
+        "Public HTTPS through Tailscale Funnel with no open ports; one-command deploy and rollback; scheduled drift job and image clean-up."
+      ],
+      "tech": [
+        "GitHub Actions",
+        "GHCR",
+        "Docker + Compose",
+        "Caddy + Sablier",
+        "Tailscale Funnel",
+        "systemd"
+      ],
+      "reqs": [
+        "NFR-06",
+        "NFR-07",
+        "NFR-01",
+        "FR-19"
+      ],
+      "adrs": [
+        10
+      ],
+      "code": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/cd.yml",
+        "infra/gateway/Caddyfile",
+        "infra/server/deploy.sh",
+        "docs/deployment.md"
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "icon": "shield",
+      "tagline": "Small public surface, least privilege everywhere.",
+      "did": [
+        "The public proxy allows only the routes the UI needs; metrics, batch and docs are not reachable. Prediction is rate limited.",
+        "Containers run non-root with a read-only filesystem, no capabilities and resource limits; the Docker socket is reachable only through a proxy that can list, inspect, start and stop.",
+        "Secrets are files, never environment variables or Git; Grafana has no default password; history is scanned with gitleaks; images with Grype.",
+        "Pinned base images (tag and digest), SHA-pinned actions, locked dependencies, Dependabot."
+      ],
+      "tech": [
+        "CSP",
+        "gitleaks",
+        "Grype",
+        "socket proxy",
+        "Dependabot",
+        "SBOM + provenance"
+      ],
+      "reqs": [
+        "NFR-03",
+        "NFR-07"
+      ],
+      "adrs": [
+        7,
+        10
+      ],
+      "code": [
+        "services/web/nginx.conf",
+        "infra/gateway/compose.yaml",
+        "infra/server/compose.yaml",
+        ".pre-commit-config.yaml",
+        ".github/dependabot.yml"
+      ]
+    },
+    {
+      "id": "quality",
+      "name": "Quality & testing",
+      "icon": "check",
+      "tagline": "If it is not tested, it is a rumour.",
+      "did": [
+        "Tests cover cleaning, temporal splits, leakage, the promotion gate, the API contract, drift behaviour, the web proxy rules and the documentation itself.",
+        "Ruff, mypy in strict mode, an 85% coverage floor, pre-commit hooks and Conventional Commits.",
+        "Container smoke test exercises the real public path (web to API) and the allow-list on every build.",
+        "Docs tests fail on broken links and on model-card numbers that differ from the reports."
+      ],
+      "tech": [
+        "pytest",
+        "Ruff",
+        "mypy --strict",
+        "pre-commit",
+        "hadolint",
+        "actionlint"
+      ],
+      "reqs": [
+        "NFR-02",
+        "NFR-08"
+      ],
+      "adrs": [],
+      "code": [
+        "tests/",
+        ".pre-commit-config.yaml",
+        "tools/smoke_images.sh",
+        "tests/test_docs.py",
+        "Makefile"
+      ]
+    }
+  ],
+  "tech": [
+    {
+      "group": "Data",
+      "items": [
+        {
+          "name": "NYC TLC data",
+          "why": "Public Green Taxi trips and zone files"
+        },
+        {
+          "name": "pandas + pyarrow",
+          "why": "Parquet loading and cleaning"
+        },
+        {
+          "name": "DVC",
+          "why": "Reproducible pipeline, data checksums"
+        }
+      ]
+    },
+    {
+      "group": "Machine learning",
+      "items": [
+        {
+          "name": "scikit-learn",
+          "why": "Pipelines, linear model, metrics"
+        },
+        {
+          "name": "LightGBM",
+          "why": "Best accuracy on tabular zone data"
+        },
+        {
+          "name": "MLflow",
+          "why": "Experiment tracking, model registry"
+        },
+        {
+          "name": "skops / joblib",
+          "why": "Safer model serialisation"
+        }
+      ]
+    },
+    {
+      "group": "Serving",
+      "items": [
+        {
+          "name": "FastAPI + Pydantic",
+          "why": "Typed, validated API"
+        },
+        {
+          "name": "Uvicorn",
+          "why": "Async server"
+        },
+        {
+          "name": "nginx",
+          "why": "Static UI, allow-list proxy, rate limit"
+        }
+      ]
+    },
+    {
+      "group": "Monitoring",
+      "items": [
+        {
+          "name": "Evidently",
+          "why": "Data and prediction drift reports"
+        },
+        {
+          "name": "Prometheus",
+          "why": "Metrics scraping"
+        },
+        {
+          "name": "Grafana",
+          "why": "Provisioned dashboards"
+        }
+      ]
+    },
+    {
+      "group": "Platform",
+      "items": [
+        {
+          "name": "Docker + Compose",
+          "why": "Immutable, hardened runtime"
+        },
+        {
+          "name": "Caddy + Sablier",
+          "why": "Scale-to-zero gateway"
+        },
+        {
+          "name": "Tailscale Funnel",
+          "why": "Public HTTPS, no open ports"
+        },
+        {
+          "name": "systemd timers",
+          "why": "Scheduled drift and clean-up"
+        }
+      ]
+    },
+    {
+      "group": "CI/CD & quality",
+      "items": [
+        {
+          "name": "GitHub Actions + GHCR",
+          "why": "CI, CD, image registry"
+        },
+        {
+          "name": "uv",
+          "why": "Locked, fast dependency management"
+        },
+        {
+          "name": "Ruff + mypy + pytest",
+          "why": "Lint, strict types, tests"
+        },
+        {
+          "name": "gitleaks + Grype",
+          "why": "Secret and vulnerability scans"
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "0",
+      "title": "Foundation",
+      "summary": "Requirements register, tooling, CI skeleton, first ADRs."
+    },
+    {
+      "phase": "1",
+      "title": "Data and training",
+      "summary": "Ingest with contract checks, DVC pipeline, three models on a temporal split."
+    },
+    {
+      "phase": "2",
+      "title": "Registry and promotion",
+      "summary": "Champion/challenger gate, slice checks, rollback."
+    },
+    {
+      "phase": "3",
+      "title": "API",
+      "summary": "Validated FastAPI service, metrics, hardened container."
+    },
+    {
+      "phase": "4",
+      "title": "Monitoring",
+      "summary": "Evidently drift job, Prometheus, Grafana, shifted-batch demo."
+    },
+    {
+      "phase": "5",
+      "title": "Front end",
+      "summary": "Predict page, model-health page, allow-list proxy."
+    },
+    {
+      "phase": "+",
+      "title": "Distance from zones",
+      "summary": "No more typing miles; measured the accuracy cost, then retrained on route distances."
+    },
+    {
+      "phase": "6",
+      "title": "CI/CD and home lab",
+      "summary": "Retrain gate, signed images, scale-to-zero deployment, public link."
+    },
+    {
+      "phase": "7",
+      "title": "Docs and showcase",
+      "summary": "Model card, architecture, walkthrough, this page, link previews."
+    }
+  ],
+  "components": [
+    {
+      "id": "data",
+      "name": "TLC data",
+      "layer": "build",
+      "x": 14,
+      "y": 60,
+      "short": "Public trip records and zone geometry",
+      "purpose": "Raw NYC Green Taxi trips for January 2024 (about 56 500 rows, 52 000 after cleaning) plus the taxi zone lookup and shapefile (263 selectable zones).",
+      "steps": [
+        "Monthly parquet published by NYC TLC",
+        "Downloaded by ingest",
+        "Zone lookup becomes zones.json for the UI",
+        "Zone shapefile becomes centroids for distance estimates"
+      ],
+      "interfaces": [
+        [
+          "Raw schema",
+          "Required columns and types: pickup and dropoff timestamps, two zone ids, trip distance"
+        ],
+        [
+          "zones.json",
+          "id, zone name, borough for 263 zones"
+        ]
+      ],
+      "params": [
+        [
+          "Month",
+          "2024-01 (training)"
+        ],
+        [
+          "Rows (raw / cleaned)",
+          "~56 500 / ~52 400"
+        ],
+        [
+          "Zones",
+          "263 with geometry; ids 264-265 are Unknown"
+        ]
+      ],
+      "failure": [
+        [
+          "TLC changes a file",
+          "Checksum in the manifest changes; the schema check rejects incompatible files"
+        ],
+        [
+          "Unknown zone ids",
+          "Median trip distance is used instead of a guess from the map"
+        ]
+      ],
+      "reqs": [
+        "FR-01"
+      ],
+      "adrs": [
+        3
+      ],
+      "code": [
+        "src/greentaxi/config.py",
+        "tools/build_zones.py",
+        "tools/build_zone_centroids.py"
+      ],
+      "tests": [
+        "test_contract_violations_never_land",
+        "test_zones_cover_api_range_and_are_unique"
+      ]
+    },
+    {
+      "id": "ingest",
+      "name": "Ingest + DVC",
+      "layer": "build",
+      "x": 206,
+      "y": 60,
+      "short": "Verify, checksum and version the data",
+      "purpose": "Brings a month of data in safely and makes the whole pipeline reproducible with one command.",
+      "steps": [
+        "Download to a .part file (https or file only)",
+        "Check columns and types",
+        "Rename into place or delete",
+        "Write SHA-256 manifest",
+        "DVC records hashes for each stage"
+      ],
+      "interfaces": [
+        [
+          "CLI",
+          "python -m greentaxi.ingest --year 2024 --month 1"
+        ],
+        [
+          "Manifest",
+          "file name, rows, SHA-256 beside the parquet"
+        ],
+        [
+          "DVC stages",
+          "ingest, train, reference, route_eval"
+        ]
+      ],
+      "params": [
+        [
+          "Allowed schemes",
+          "https, file"
+        ],
+        [
+          "Idempotent",
+          "an existing valid file is kept"
+        ],
+        [
+          "Pipeline",
+          "dvc repro rebuilds data to model to metrics"
+        ]
+      ],
+      "failure": [
+        [
+          "Schema violation",
+          "ContractError; nothing lands on disk"
+        ],
+        [
+          "Interrupted download",
+          "Only a .part file exists, never a half-valid parquet"
+        ]
+      ],
+      "reqs": [
+        "FR-01",
+        "NFR-01"
+      ],
+      "adrs": [
+        1
+      ],
+      "code": [
+        "src/greentaxi/ingest.py",
+        "dvc.yaml",
+        "dvc.lock"
+      ],
+      "tests": [
+        "test_contract_violations_never_land",
+        "test_ingest_writes_manifest"
+      ]
+    },
+    {
+      "id": "train",
+      "name": "Training",
+      "layer": "build",
+      "x": 398,
+      "y": 60,
+      "short": "Three models on an honest time split",
+      "purpose": "Trains and compares candidates on features exactly as the API will supply them, and saves the best.",
+      "steps": [
+        "Clean: 1-60 min, 0.1-100 miles",
+        "Temporal split: earlier 80% train, latest 20% test",
+        "Route distance per row (out-of-fold for training)",
+        "Fit mean baseline, linear regression, LightGBM",
+        "Score RMSE, MAE, R2 (also with metered distance)",
+        "Log to MLflow, save best model"
+      ],
+      "interfaces": [
+        [
+          "Features",
+          "pickup zone, dropoff zone (one-hot), distance (number)"
+        ],
+        [
+          "Output",
+          "models/model.joblib, model_metadata.json, reports/train_metrics.json"
+        ],
+        [
+          "MLflow tags",
+          "data SHA-256, split type, distance input, model name"
+        ]
+      ],
+      "params": [
+        [
+          "LightGBM",
+          "300 trees, 63 leaves, learning rate 0.05, seed 42, single thread"
+        ],
+        [
+          "Result (RMSE / MAE)",
+          "5.32 / 3.57 min vs baseline 8.88 / 6.46"
+        ],
+        [
+          "Split",
+          "temporal: 25-31 January is the test set (10 478 trips)"
+        ]
+      ],
+      "failure": [
+        [
+          "Leaky features",
+          "Out-of-fold route distances stop a trip's own distance leaking into its route median"
+        ],
+        [
+          "Untrusted model types",
+          "skops allow-list lists the only types that may be loaded"
+        ]
+      ],
+      "reqs": [
+        "FR-02",
+        "FR-03",
+        "FR-04",
+        "FR-16"
+      ],
+      "adrs": [
+        8,
+        9
+      ],
+      "code": [
+        "src/greentaxi/train.py",
+        "src/greentaxi/models.py",
+        "src/greentaxi/preprocess.py",
+        "src/greentaxi/metrics.py"
+      ],
+      "tests": [
+        "test_temporal_split_is_ordered_and_disjoint",
+        "test_train_runs_end_to_end",
+        "test_out_of_fold_distances_never_use_the_rows_own_value"
+      ]
+    },
+    {
+      "id": "registry",
+      "name": "Registry",
+      "layer": "build",
+      "x": 590,
+      "y": 60,
+      "short": "MLflow runs and the champion alias",
+      "purpose": "Keeps every experiment reproducible and decides what becomes the champion.",
+      "steps": [
+        "Each candidate registered as a model version",
+        "Champion and challenger re-scored on the same route-distance test set",
+        "Gate: RMSE at least 0.5% better, no distance slice more than 5% worse",
+        "Decision stored as a tag; old champion becomes previous",
+        "Rollback swaps the aliases back"
+      ],
+      "interfaces": [
+        [
+          "Registered model",
+          "green-taxi-ride-duration"
+        ],
+        [
+          "Aliases",
+          "champion, previous"
+        ],
+        [
+          "CLI",
+          "make promote, make rollback"
+        ]
+      ],
+      "params": [
+        [
+          "Minimum gain",
+          "0.5% RMSE"
+        ],
+        [
+          "Slice limit",
+          "no slice more than 5% worse (short, medium, long distance)"
+        ],
+        [
+          "Registry mode reload",
+          "alias re-checked every 30 s"
+        ]
+      ],
+      "failure": [
+        [
+          "Identical model re-promoted",
+          "Refused: 0.00% gain"
+        ],
+        [
+          "Registry unreachable",
+          "API keeps its current model, falls back to the packaged artifact at start"
+        ]
+      ],
+      "reqs": [
+        "FR-05",
+        "FR-06"
+      ],
+      "adrs": [
+        4,
+        5
+      ],
+      "code": [
+        "src/greentaxi/promote.py",
+        "tests/test_pipeline.py"
+      ],
+      "tests": [
+        "test_full_lifecycle",
+        "test_gate_rejects_marginal_gain",
+        "test_gate_rejects_slice_regression"
+      ]
+    },
+    {
+      "id": "cicd",
+      "name": "CI/CD",
+      "layer": "build",
+      "x": 782,
+      "y": 60,
+      "short": "Retrain, gate, scan, publish signed images",
+      "purpose": "Every push re-proves the system and, on main, publishes immutable signed images.",
+      "steps": [
+        "Hooks, strict types, tests",
+        "Retrain from scratch, MLflow tracked",
+        "Regression gate vs previous commit",
+        "Build api, web, monitor images and smoke test them",
+        "Grype scan",
+        "CD publishes four signed images by commit SHA"
+      ],
+      "interfaces": [
+        [
+          "Workflows",
+          "ci.yml, retrain.yml (reusable), cd.yml, cleanup-images.yml"
+        ],
+        [
+          "Artifacts",
+          "release-artifacts (model, route table, reference), mlflow-run"
+        ],
+        [
+          "Images",
+          "green-taxi-api, -web, -monitor, -gateway on GHCR"
+        ]
+      ],
+      "params": [
+        [
+          "Regression tolerance",
+          "1% on best-model RMSE"
+        ],
+        [
+          "Platform",
+          "linux/amd64 (the server)"
+        ],
+        [
+          "Supply chain",
+          "SBOM, provenance attestation, SHA-pinned actions"
+        ]
+      ],
+      "failure": [
+        [
+          "Model regresses",
+          "Pipeline fails; nothing is published"
+        ],
+        [
+          "Fixable high/critical CVE",
+          "Scan fails the build (this caught real nginx base-image CVEs)"
+        ]
+      ],
+      "reqs": [
+        "FR-14",
+        "NFR-02",
+        "NFR-03",
+        "NFR-06"
+      ],
+      "adrs": [
+        10
+      ],
+      "code": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/retrain.yml",
+        ".github/workflows/cd.yml",
+        "tools/check_regression.py",
+        "tools/smoke_images.sh"
+      ],
+      "tests": [
+        "test_real_regression_fails_with_a_readable_message",
+        "test_identical_metrics_pass"
+      ]
+    },
+    {
+      "id": "routes",
+      "name": "Route distance",
+      "layer": "build",
+      "x": 398,
+      "y": 196,
+      "short": "Zones in, road miles out",
+      "purpose": "Replaces a typed distance with the typical road distance between the two chosen zones.",
+      "steps": [
+        "Pair seen at least 5 times: median metered distance (observed)",
+        "Otherwise centroid straight line times circuity 1.26 (estimated)",
+        "Unknown zone: median trip distance",
+        "Optional manual override (override)"
+      ],
+      "interfaces": [
+        [
+          "GET /distance",
+          "pickup, dropoff in; miles, source, supporting trips out"
+        ],
+        [
+          "Table file",
+          "models/route_distances.json (912 observed routes)"
+        ]
+      ],
+      "params": [
+        [
+          "Observed routes",
+          "912, covering 86.5% of test trips"
+        ],
+        [
+          "Circuity factor",
+          "1.26 learned from observed pairs"
+        ],
+        [
+          "Error by source",
+          "observed MAE 3.2 min, estimated 6.2 min"
+        ]
+      ],
+      "failure": [
+        [
+          "Route never seen (e.g. Midtown, rarely served by Green taxis)",
+          "Map-based estimate, flagged in the UI with a larger typical error"
+        ]
+      ],
+      "reqs": [
+        "FR-16"
+      ],
+      "adrs": [
+        8,
+        9
+      ],
+      "code": [
+        "src/greentaxi/routes.py",
+        "src/greentaxi/zone_centroids.json",
+        "tests/test_routes.py"
+      ],
+      "tests": [
+        "test_observed_pair_uses_median_road_distance",
+        "test_unobserved_pair_falls_back_to_scaled_straight_line"
+      ]
+    },
+    {
+      "id": "gateway",
+      "name": "Gateway",
+      "layer": "run",
+      "x": 14,
+      "y": 340,
+      "short": "Scale-to-zero: wakes the app on demand",
+      "purpose": "The only always-on part: wakes the web and API containers on the first request and stops them after 15 idle minutes.",
+      "steps": [
+        "Request arrives from Tailscale Funnel",
+        "Sablier starts the web and api group if asleep",
+        "Browsers see a self-refreshing waking-up page; API calls wait up to 90 s",
+        "Traffic passes through unchanged",
+        "15 idle minutes later the group stops",
+        "Link-preview crawlers get a static card without waking anything"
+      ],
+      "interfaces": [
+        [
+          "Listener",
+          "127.0.0.1:8095, Funnel points here"
+        ],
+        [
+          "Control",
+          "Sablier to a socket proxy that allows only list, inspect, start, stop"
+        ],
+        [
+          "Static",
+          "/og/* images and crawler pages served by the gateway itself"
+        ]
+      ],
+      "params": [
+        [
+          "Idle footprint",
+          "about 50 MB RAM, no CPU"
+        ],
+        [
+          "Cold start",
+          "about 3 s locally, about 6.5 s on the home lab"
+        ],
+        [
+          "Warm request",
+          "7-16 ms inside, 85-170 ms over the internet"
+        ]
+      ],
+      "failure": [
+        [
+          "Containers fail to start",
+          "Request times out after 90 s with an error rather than hanging"
+        ],
+        [
+          "Gateway restarts",
+          "Sablier puts the group to sleep on start"
+        ]
+      ],
+      "reqs": [
+        "NFR-07"
+      ],
+      "adrs": [
+        10
+      ],
+      "code": [
+        "infra/gateway/Caddyfile",
+        "infra/gateway/compose.yaml",
+        "infra/gateway/Dockerfile"
+      ],
+      "tests": [
+        "tools/smoke_images.sh (public path)",
+        "cold-start measurements in docs/deployment.md"
+      ]
+    },
+    {
+      "id": "web",
+      "name": "Web UI + proxy",
+      "layer": "run",
+      "x": 206,
+      "y": 340,
+      "short": "Static UI with an allow-list proxy",
+      "purpose": "Serves the pages and exposes only the API routes the UI needs.",
+      "steps": [
+        "Zone picker lists all 263 zones",
+        "UI asks GET /api/distance when both zones are set",
+        "POST /api/predict/route on submit",
+        "Model-health page reads drift summary and embeds the report",
+        "nginx rate limits and enforces the allow-list"
+      ],
+      "interfaces": [
+        [
+          "Allowed API routes",
+          "/api/predict/route (POST), /distance, /ready, /model, /monitoring/drift, /monitoring/drift/report"
+        ],
+        [
+          "Everything else under /api/",
+          "404 (metrics, batch, docs are private)"
+        ]
+      ],
+      "params": [
+        [
+          "Rate limit",
+          "5 req/s, burst 10 on prediction"
+        ],
+        [
+          "CSP",
+          "scripts and styles from self only; the Evidently report is sandboxed by its own header"
+        ],
+        [
+          "Size",
+          "no build step, a few files"
+        ]
+      ],
+      "failure": [
+        [
+          "API asleep",
+          "Gateway wakes it; UI shows a waiting state"
+        ],
+        [
+          "Rate limited",
+          "HTTP 429 with a friendly message"
+        ]
+      ],
+      "reqs": [
+        "FR-13",
+        "NFR-03"
+      ],
+      "adrs": [
+        7
+      ],
+      "code": [
+        "services/web/site/app.js",
+        "services/web/nginx.conf",
+        "services/web/site/index.html",
+        "tests/test_web.py"
+      ],
+      "tests": [
+        "test_ui_only_calls_allow_listed_api_routes",
+        "test_metrics_and_admin_routes_are_not_exposed",
+        "test_no_inline_script_style_or_handlers"
+      ]
+    },
+    {
+      "id": "api",
+      "name": "Prediction API",
+      "layer": "run",
+      "x": 398,
+      "y": 340,
+      "short": "Validated, observable, small",
+      "purpose": "Turns two zone ids into a duration, and records what it served.",
+      "steps": [
+        "Validate request (422 on bad input)",
+        "Derive route distance (or take override)",
+        "Run the pipeline model",
+        "Return minutes, distance, source, model version",
+        "Append request to the log, update metrics"
+      ],
+      "interfaces": [
+        [
+          "POST /predict/route",
+          "zones in; minutes, distance, source, version out"
+        ],
+        [
+          "GET /distance, /ready, /model, /monitoring/drift",
+          "supporting endpoints"
+        ],
+        [
+          "GET /metrics",
+          "Prometheus, internal only"
+        ]
+      ],
+      "params": [
+        [
+          "Latency (home lab, 500 calls)",
+          "p50 7.3 ms, p95 15 ms, p99 19.6 ms"
+        ],
+        [
+          "Image",
+          "0.7 GB, non-root, read-only, no capabilities"
+        ],
+        [
+          "Limits",
+          "512 MB RAM, 1 CPU"
+        ]
+      ],
+      "failure": [
+        [
+          "Invalid input",
+          "422, never logged"
+        ],
+        [
+          "Prediction error",
+          "generic 500, details only in server logs, counted in a metric"
+        ],
+        [
+          "Log write fails",
+          "counted, prediction still returned"
+        ]
+      ],
+      "reqs": [
+        "FR-07",
+        "FR-08",
+        "FR-09",
+        "FR-11",
+        "NFR-04"
+      ],
+      "adrs": [
+        5,
+        10
+      ],
+      "code": [
+        "src/greentaxi/api.py",
+        "src/greentaxi/schemas.py",
+        "services/api/Dockerfile"
+      ],
+      "tests": [
+        "test_predict_returns_minutes_and_model_version",
+        "test_invalid_requests_are_rejected_and_not_logged",
+        "test_internal_errors_are_not_leaked"
+      ]
+    },
+    {
+      "id": "drift",
+      "name": "Drift monitoring",
+      "layer": "run",
+      "x": 590,
+      "y": 340,
+      "short": "Evidently report every 6 hours",
+      "purpose": "Detects when the requests no longer resemble the training data.",
+      "steps": [
+        "Timer starts a throwaway container every 6 h",
+        "Read the last 5000 logged requests",
+        "Pool rare zones, compare with the training reference",
+        "PSI 0.2 numeric, Jensen-Shannon 0.15 zones",
+        "Write HTML report and JSON summary, trim the log"
+      ],
+      "interfaces": [
+        [
+          "Input",
+          "requests.jsonl written by the API"
+        ],
+        [
+          "Output",
+          "drift_summary.json and drift_report.html next to it"
+        ],
+        [
+          "Surfaces",
+          "taxi_drift_* gauges, UI model-health page"
+        ]
+      ],
+      "params": [
+        [
+          "Dataset drift",
+          "at least 50% of columns drifted"
+        ],
+        [
+          "Minimum sample",
+          "500 rows, otherwise insufficient data"
+        ],
+        [
+          "Log cap",
+          "20 000 lines"
+        ]
+      ],
+      "failure": [
+        [
+          "Too little data",
+          "Status insufficient data, never a false all-clear"
+        ],
+        [
+          "Job fails",
+          "Throwaway container; the next timer run retries, serving is unaffected"
+        ]
+      ],
+      "reqs": [
+        "FR-10",
+        "FR-15"
+      ],
+      "adrs": [
+        6
+      ],
+      "code": [
+        "src/greentaxi/drift.py",
+        "src/greentaxi/traffic.py",
+        "infra/server/run-drift.sh",
+        "infra/server/systemd/green-taxi-drift.timer"
+      ],
+      "tests": [
+        "test_drift_detected_on_shifted_batch",
+        "test_no_drift_on_same_distribution",
+        "test_too_few_rows_is_not_judged"
+      ]
+    },
+    {
+      "id": "ops",
+      "name": "Dashboards",
+      "layer": "run",
+      "x": 590,
+      "y": 458,
+      "short": "Prometheus and Grafana (local stack)",
+      "purpose": "Operational view of traffic, latency, errors and model behaviour (local stack; not scraped in production to save compute).",
+      "steps": [
+        "API exposes metrics",
+        "Prometheus scrapes every 15 s",
+        "Grafana dashboard provisioned from files"
+      ],
+      "interfaces": [
+        [
+          "Metrics",
+          "request rate and latency histograms, errors, prediction histogram, serving model, drift gauges"
+        ],
+        [
+          "Dashboard",
+          "9 panels incl. p50/p95 latency, error ratio, drift score per column"
+        ]
+      ],
+      "params": [
+        [
+          "Grafana password",
+          "mounted secret file, no default"
+        ],
+        [
+          "Retention",
+          "30 days locally"
+        ]
+      ],
+      "failure": [
+        [
+          "API asleep",
+          "Target reported down; nothing else is affected"
+        ]
+      ],
+      "reqs": [
+        "FR-11",
+        "FR-12"
+      ],
+      "adrs": [
+        6
+      ],
+      "code": [
+        "monitoring/prometheus.yaml",
+        "monitoring/grafana/dashboards/green-taxi.json",
+        "infra/compose/compose.yaml"
+      ],
+      "tests": [
+        "test_health_ready_model_and_metrics",
+        "test_drift_metrics_and_endpoints"
+      ]
+    },
+    {
+      "id": "homelab",
+      "name": "Deployment",
+      "layer": "run",
+      "x": 782,
+      "y": 340,
+      "short": "Pull by SHA, verify, sleep, publish",
+      "purpose": "Runs the released images on a private server and publishes them with a public HTTPS link.",
+      "steps": [
+        "deploy.sh pulls images by commit SHA",
+        "Starts the stack once and sends a real prediction through the public path",
+        "Stops it so Sablier owns start and stop",
+        "Starts the gateway",
+        "Funnel publishes port 10000 over HTTPS"
+      ],
+      "interfaces": [
+        [
+          "Command",
+          "IMAGE_TAG=<sha> infra/server/deploy.sh (same command rolls back)"
+        ],
+        [
+          "Public link",
+          "Tailscale Funnel, port 10000 (443 is tailnet only, 8443 belongs to another project)"
+        ],
+        [
+          "Timers",
+          "drift every 6 h, image clean-up weekly"
+        ]
+      ],
+      "params": [
+        [
+          "Server",
+          "8 cores, 22 GB RAM, Ubuntu; this stack uses about 50 MB idle"
+        ],
+        [
+          "Data",
+          "/srv/data/green-taxi/data (request log, drift output)"
+        ],
+        [
+          "Isolation",
+          "own compose projects and networks; other stacks untouched"
+        ]
+      ],
+      "failure": [
+        [
+          "Bad release",
+          "Run deploy.sh with the previous SHA"
+        ],
+        [
+          "Smoke test fails",
+          "Deploy stops before the gateway changes"
+        ]
+      ],
+      "reqs": [
+        "NFR-06",
+        "NFR-07"
+      ],
+      "adrs": [
+        10
+      ],
+      "code": [
+        "infra/server/deploy.sh",
+        "infra/server/compose.yaml",
+        "infra/server/systemd/green-taxi-drift.service",
+        "docs/deployment.md"
+      ],
+      "tests": [
+        "public-link checks recorded in docs/deployment.md"
+      ]
+    }
+  ],
+  "edges": [
+    [
+      "data",
+      "ingest",
+      "download"
+    ],
+    [
+      "ingest",
+      "train",
+      "verified data"
+    ],
+    [
+      "train",
+      "registry",
+      "runs, versions"
+    ],
+    [
+      "registry",
+      "cicd",
+      "approved model"
+    ],
+    [
+      "train",
+      "routes",
+      "train split"
+    ],
+    [
+      "cicd",
+      "homelab",
+      "signed images"
+    ],
+    [
+      "routes",
+      "api",
+      "route table"
+    ],
+    [
+      "gateway",
+      "web",
+      "wakes"
+    ],
+    [
+      "web",
+      "api",
+      "allow-listed calls"
+    ],
+    [
+      "api",
+      "drift",
+      "request log"
+    ],
+    [
+      "api",
+      "ops",
+      "metrics"
+    ]
+  ],
+  "results": {
+    "models": [
+      {
+        "name": "Mean baseline",
+        "rmse": 8.88,
+        "mae": 6.46
+      },
+      {
+        "name": "Linear regression",
+        "rmse": 5.59,
+        "mae": 3.81
+      },
+      {
+        "name": "LightGBM (served)",
+        "rmse": 5.32,
+        "mae": 3.57
+      }
+    ],
+    "with_true_distance": {
+      "rmse": 4.65,
+      "mae": 3.21
+    },
+    "by_source": [
+      {
+        "name": "Route with history",
+        "rmse": 4.61,
+        "mae": 3.17,
+        "share": 0.865
+      },
+      {
+        "name": "Map estimate",
+        "rmse": 8.54,
+        "mae": 6.16,
+        "share": 0.135
+      }
+    ],
+    "by_band": [
+      {
+        "name": "Short < 1 mi",
+        "rmse": 4.83
+      },
+      {
+        "name": "Medium 1-3 mi",
+        "rmse": 4.7
+      },
+      {
+        "name": "Long >= 3 mi",
+        "rmse": 6.82
+      }
+    ],
+    "operations": {
+      "p95_ms": 15.0,
+      "idle_mb": 50,
+      "cold_s": 6.4,
+      "image_gb_before": 1.93,
+      "image_gb_after": 0.72
+    }
+  }
+}

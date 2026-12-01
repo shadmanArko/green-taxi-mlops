@@ -1,0 +1,441 @@
+{
+ "product": "Green Taxi Trip Duration",
+ "goal": "Estimate how long an NYC Green Taxi trip takes from its pickup and dropoff zones (the distance is derived from past trips on the route; a known metered distance can be supplied) on a reproducible, monitored platform that runs almost for free on a home lab.",
+ "functional": [
+  {
+   "id": "FR-01",
+   "title": "Ingest a TLC Green month, verify schema and checksum, version with DVC",
+   "owner": "Data",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/ingest.py",
+    "dvc.yaml"
+   ],
+   "evidence": [
+    "tests/test_pipeline.py::test_contract_violations_never_land"
+   ]
+  },
+  {
+   "id": "FR-02",
+   "title": "Preprocess with documented rules, shared by training and serving",
+   "owner": "Data",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/preprocess.py"
+   ],
+   "evidence": [
+    "tests/test_pipeline.py::test_clean_applies_rules_and_types"
+   ]
+  },
+  {
+   "id": "FR-03",
+   "title": "Train from a CLI with config and fixed seed; artifact saved in models/",
+   "owner": "ML",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/train.py"
+   ],
+   "evidence": [
+    "tests/test_pipeline.py::test_train_runs_end_to_end"
+   ]
+  },
+  {
+   "id": "FR-04",
+   "title": "Compare mean baseline, linear regression and LightGBM (RMSE, MAE, R2)",
+   "owner": "ML",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/models.py"
+   ],
+   "evidence": [
+    "reports/train_metrics.json"
+   ]
+  },
+  {
+   "id": "FR-05",
+   "title": "Log params, metrics, data hash and model to MLflow; register with @champion alias",
+   "owner": "MLOps",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/train.py",
+    "src/greentaxi/promote.py"
+   ],
+   "evidence": [
+    "tests/test_pipeline.py::test_full_lifecycle"
+   ]
+  },
+  {
+   "id": "FR-06",
+   "title": "Promote only if better than the champion; keep previous for rollback",
+   "owner": "MLOps",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/promote.py"
+   ],
+   "evidence": [
+    "tests/test_pipeline.py::test_gate_rejects_marginal_gain",
+    "tests/test_pipeline.py::test_full_lifecycle"
+   ]
+  },
+  {
+   "id": "FR-07",
+   "title": "POST /predict with validated schema; /health, /ready, /metrics, /docs",
+   "owner": "API",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/api.py",
+    "src/greentaxi/schemas.py"
+   ],
+   "evidence": [
+    "tests/test_api.py::test_predict_returns_minutes_and_model_version",
+    "tests/test_api.py::test_health_ready_model_and_metrics"
+   ]
+  },
+  {
+   "id": "FR-08",
+   "title": "POST /predict/batch",
+   "owner": "API",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/api.py"
+   ],
+   "evidence": [
+    "tests/test_api.py::test_batch_and_prediction_log"
+   ]
+  },
+  {
+   "id": "FR-09",
+   "title": "Log every prediction request for monitoring",
+   "owner": "API",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/api.py"
+   ],
+   "evidence": [
+    "tests/test_api.py::test_batch_and_prediction_log"
+   ]
+  },
+  {
+   "id": "FR-10",
+   "title": "Evidently report: data and prediction drift, scheduled and on demand",
+   "owner": "Monitoring",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/drift.py",
+    "src/greentaxi/traffic.py",
+    "infra/compose/compose.yaml"
+   ],
+   "evidence": [
+    "tests/test_drift.py::test_drift_detected_on_shifted_batch",
+    "tests/test_drift.py::test_no_drift_on_same_distribution"
+   ]
+  },
+  {
+   "id": "FR-11",
+   "title": "Prometheus metrics: traffic, latency, errors, predictions, model version, drift",
+   "owner": "Monitoring",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/api.py",
+    "monitoring/prometheus.yaml"
+   ],
+   "evidence": [
+    "tests/test_api.py::test_drift_metrics_and_endpoints",
+    "tests/test_api.py::test_health_ready_model_and_metrics"
+   ]
+  },
+  {
+   "id": "FR-12",
+   "title": "Provisioned Grafana dashboard",
+   "owner": "Monitoring",
+   "status": "done",
+   "implemented_in": [
+    "monitoring/grafana/dashboards/green-taxi.json",
+    "monitoring/grafana/provisioning/dashboards/dashboard.yaml"
+   ],
+   "evidence": [
+    "dashboard provisioned and queried via Grafana API"
+   ]
+  },
+  {
+   "id": "FR-13",
+   "title": "Front end: predict with zone names, model info, live monitoring, drift report",
+   "owner": "Web",
+   "status": "done",
+   "implemented_in": [
+    "services/web/site/index.html",
+    "services/web/site/app.js",
+    "services/web/nginx.conf",
+    "tools/build_zones.py"
+   ],
+   "evidence": [
+    "tests/test_web.py::test_ui_only_calls_allow_listed_api_routes",
+    "tests/test_web.py::test_metrics_and_admin_routes_are_not_exposed",
+    "checked in browser at desktop and 375px"
+   ]
+  },
+  {
+   "id": "FR-14",
+   "title": "GitHub Actions retraining logged to MLflow",
+   "owner": "CI/CD",
+   "status": "done",
+   "implemented_in": [
+    ".github/workflows/retrain.yml",
+    "tools/check_regression.py"
+   ],
+   "evidence": [
+    "CI run green (Retrain + regression gate job); metrics diff printed in the run summary"
+   ]
+  },
+  {
+   "id": "FR-15",
+   "title": "Drift-triggered retrain and shifted-batch demo (bonus)",
+   "owner": "MLOps",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/traffic.py"
+   ],
+   "evidence": [
+    "tests/test_drift.py::test_drift_detected_on_shifted_batch"
+   ]
+  },
+  {
+   "id": "FR-16",
+   "title": "Derive trip distance from the selected zones; manual override optional",
+   "owner": "API",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/routes.py",
+    "src/greentaxi/api.py",
+    "src/greentaxi/zone_centroids.json",
+    "services/web/site/app.js"
+   ],
+   "evidence": [
+    "tests/test_routes.py::test_predict_route_uses_derived_distance_and_logs_it",
+    "tests/test_routes.py::test_out_of_fold_distances_never_use_the_rows_own_value",
+    "tests/test_routes.py::test_serving_features_replace_the_metered_distance",
+    "reports/route_eval.json"
+   ]
+  },
+  {
+   "id": "FR-17",
+   "title": "Zone picker opens with every zone, filters while typing, and a new choice replaces the old one and refreshes the distance",
+   "owner": "Web",
+   "status": "done",
+   "implemented_in": [
+    "services/web/site/app.js",
+    "services/web/site/style.css",
+    "services/web/site/index.html"
+   ],
+   "evidence": [
+    "tests/test_web.py::test_zone_picker_is_an_accessible_combobox_not_a_datalist",
+    "checked in browser (263 zones on open",
+    "filter",
+    "keyboard",
+    "revert on invalid text)"
+   ]
+  },
+  {
+   "id": "FR-18",
+   "title": "Engineering showcase: requirements, departments, technology, and a clickable high-level to low-level design, linked to the code",
+   "owner": "Docs",
+   "status": "done",
+   "implemented_in": [
+    "services/web/site/engineering.html",
+    "services/web/site/engineering.js",
+    "services/web/site/data/engineering.json",
+    "tools/build_site_data.py"
+   ],
+   "evidence": [
+    "tests/test_engineering_page.py::test_every_code_path_in_the_showcase_exists",
+    "tests/test_engineering_page.py::test_requirements_json_is_in_sync_with_the_register"
+   ]
+  },
+  {
+   "id": "FR-19",
+   "title": "Shared links show a preview card (title, description, image) without waking the scale-to-zero app",
+   "owner": "DevOps",
+   "status": "done",
+   "implemented_in": [
+    "infra/gateway/Caddyfile",
+    "infra/gateway/preview/index.html",
+    "infra/gateway/preview/engineering.html",
+    "tools/make_og_images.py"
+   ],
+   "evidence": [
+    "tests/test_link_previews.py::test_gateway_answers_crawlers_from_static_files",
+    "crawler user-agents tested against the gateway while everything was asleep"
+   ]
+  }
+ ],
+ "non_functional": [
+  {
+   "id": "NFR-01",
+   "title": "Reproducible: uv sync --locked, Python 3.13, dvc repro rebuilds data to model",
+   "owner": "MLOps",
+   "status": "done",
+   "implemented_in": [
+    "dvc.yaml",
+    "uv.lock"
+   ],
+   "evidence": [
+    "dvc repro"
+   ]
+  },
+  {
+   "id": "NFR-02",
+   "title": "Ruff, mypy strict, pytest coverage >= 85%, pre-commit, Conventional Commits",
+   "owner": "Quality",
+   "status": "done",
+   "implemented_in": [
+    ".pre-commit-config.yaml",
+    ".github/workflows/ci.yml"
+   ],
+   "evidence": [
+    "pre-commit run --all-files; CI hooks and check jobs"
+   ]
+  },
+  {
+   "id": "NFR-03",
+   "title": "Security: gitleaks, image scan, pinned actions, non-root containers, no default credentials in deployment",
+   "owner": "Security",
+   "status": "done",
+   "implemented_in": [
+    ".github/workflows/ci.yml",
+    "infra/server/compose.yaml",
+    "infra/gateway/compose.yaml"
+   ],
+   "evidence": [
+    "CI hooks + gitleaks full history + grype scan green; compose hardening verified on the server"
+   ]
+  },
+  {
+   "id": "NFR-04",
+   "title": "API p95 latency < 100 ms for a single prediction",
+   "owner": "API",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/api.py",
+    "tools/latency_check.py"
+   ],
+   "evidence": [
+    "reports/latency_homelab.json"
+   ]
+  },
+  {
+   "id": "NFR-05",
+   "title": "Loose coupling via contracts: feature schema and registry alias only",
+   "owner": "Architecture",
+   "status": "done",
+   "implemented_in": [
+    "src/greentaxi/schemas.py"
+   ],
+   "evidence": [
+    "tests/test_api.py::test_invalid_requests_are_rejected_and_not_logged"
+   ]
+  },
+  {
+   "id": "NFR-06",
+   "title": "CD publishes amd64 images with SBOM and provenance to GHCR from green main",
+   "owner": "CI/CD",
+   "status": "done",
+   "implemented_in": [
+    ".github/workflows/cd.yml"
+   ],
+   "evidence": [
+    {
+     "CD run green": "signed amd64 images for api"
+    },
+    "web",
+    "monitor",
+    "gateway published by commit SHA"
+   ]
+  },
+  {
+   "id": "NFR-07",
+   "title": "Ports bound to 127.0.0.1; public access by tunnel only; admin tools private",
+   "owner": "DevOps",
+   "status": "done",
+   "implemented_in": [
+    "infra/compose/compose.yaml"
+   ],
+   "evidence": [
+    "docker compose ps shows 127.0.0.1:8000"
+   ]
+  },
+  {
+   "id": "NFR-08",
+   "title": "Docs: architecture, ADRs, model card, runbook, CI-checked requirements register",
+   "owner": "Docs",
+   "status": "done",
+   "implemented_in": [
+    "docs/"
+   ],
+   "evidence": [
+    "tests/test_requirements.py::test_implemented_paths_exist"
+   ]
+  }
+ ],
+ "adrs": [
+  {
+   "n": 1,
+   "title": "Record architecture decisions",
+   "file": "docs/adr/0001-record-architecture-decisions.md"
+  },
+  {
+   "n": 2,
+   "title": "Single Python package, contract-based coupling",
+   "file": "docs/adr/0002-single-package-contract-coupling.md"
+  },
+  {
+   "n": 3,
+   "title": "Model scope, data span and front-end stack",
+   "file": "docs/adr/0003-defaults-lightgbm-static-ui-drift-replay.md"
+  },
+  {
+   "n": 4,
+   "title": "Gated promotion with MLflow registry aliases",
+   "file": "docs/adr/0004-gated-promotion-with-registry-aliases.md"
+  },
+  {
+   "n": 5,
+   "title": "API serves the registry champion, hot-reloaded, with a local fallback",
+   "file": "docs/adr/0005-api-serves-champion-with-fallback.md"
+  },
+  {
+   "n": 6,
+   "title": "Drift monitoring design",
+   "file": "docs/adr/0006-drift-monitoring-design.md"
+  },
+  {
+   "n": 7,
+   "title": "Static front end behind an allow-listing nginx proxy",
+   "file": "docs/adr/0007-static-frontend-behind-allow-listing-proxy.md"
+  },
+  {
+   "n": 8,
+   "title": "Trip distance is derived from the selected zones",
+   "file": "docs/adr/0008-distance-derived-from-zones.md"
+  },
+  {
+   "n": 9,
+   "title": "Train on the route distances the API serves",
+   "file": "docs/adr/0009-train-on-route-distances.md"
+  },
+  {
+   "n": 10,
+   "title": "Home-lab deployment: scale-to-zero, baked model, public via Tailscale Funnel",
+   "file": "docs/adr/0010-home-lab-scale-to-zero-deployment.md"
+  },
+  {
+   "n": 11,
+   "title": "Link previews that never wake the app, and a public engineering showcase",
+   "file": "docs/adr/0011-link-previews-and-engineering-showcase.md"
+  }
+ ],
+ "counts": {
+  "adrs": 11,
+  "tests": 85,
+  "workflows": 4
+ }
+}

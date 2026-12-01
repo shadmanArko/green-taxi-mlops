@@ -62,6 +62,12 @@ Cold request (everything stopped) 6.4 s, warm 85-170 ms over the internet; brows
 `/api/model`, `/api/distance`, `/api/monitoring/drift`, `POST /api/predict/route`. 404: `/api/metrics`, `/api/docs`, `/api/openapi.json`,
 `/api/predict`, `/api/predict/batch`. A burst of 40 parallel predictions: 16 served, 24 rate-limited (HTTP 429).
 
+## Link previews
+
+The gateway serves `/og/*` (card images) and answers known preview crawlers with `infra/gateway/preview/*.html` without waking the app. To test one:
+`curl -A "Discordbot/2.0" https://homelab.tailc055f3.ts.net:10000/ | grep og:`. Chat apps cache cards: after changing one, share the link with a new
+query string (for example `?v=2`) or use the platform's debugger. Regenerate the images with `uv run python tools/make_og_images.py`.
+
 ## Known limitations
 
 - **One shared rate-limit bucket.** nginx sees the gateway's address for every visitor (Funnel -> Caddy -> nginx), so the 5 requests/s limit is global, not per

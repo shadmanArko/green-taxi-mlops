@@ -9,6 +9,7 @@ zones: versioned data, tracked experiments, a gated model registry, an API, drif
 scale-to-zero deployment on a home lab.
 
 **Try it: <https://homelab.tailc055f3.ts.net:10000>** (the first visit after a quiet period wakes the app: a few seconds).
+**How it was built: <https://homelab.tailc055f3.ts.net:10000/engineering.html>**: requirements, departments, technology and a clickable high-level to low-level design, linked to this code.
 
 It started from the neuefische MLOps template (a taxi notebook plus an Iris reference solution, kept in
 [`01-train-ml-model.ipynb`](01-train-ml-model.ipynb) and [`solution/`](solution/)) and was built the way a production team would:
@@ -45,6 +46,8 @@ flowchart LR
     FUN((Tailscale Funnel)) --> GW
     U((visitors)) --> FUN
 ```
+
+Pasting either link into Discord, Slack or WhatsApp shows a preview card (the hero/prediction page, or the architecture) without waking the app ([ADR-0011](docs/adr/0011-link-previews-and-engineering-showcase.md)).
 
 More: [architecture](docs/architecture.md) | [deployment runbook](docs/deployment.md) | [walkthrough](docs/walkthrough.md).
 
@@ -89,12 +92,13 @@ curl -s -X POST http://127.0.0.1:8000/predict/route -H 'Content-Type: applicatio
 ```text
 src/greentaxi/      ingest, preprocess, routes (distance table), models, train, promote, api, drift, traffic
 services/api/       Dockerfile: `api` (serving) and `monitor` (drift job) targets
-services/web/       static UI + nginx allow-list proxy (strict CSP, rate limits)
+services/web/       static UI, engineering showcase, nginx allow-list proxy (strict CSP, rate limits)
 infra/compose/      local stack with Prometheus and Grafana
-infra/gateway/      scale-to-zero gateway (Caddy + Sablier + socket proxy)
+infra/gateway/      scale-to-zero gateway (Caddy + Sablier + socket proxy) and static link-preview cards
 infra/server/       home-lab compose, deploy script, drift/prune timers (systemd user units)
 monitoring/         Prometheus config, provisioned Grafana dashboard, drift reference
-tools/              zone data builders, regression gate, image smoke test, GHCR clean-up, model-card stats
+tools/              zone data builders, regression gate, image smoke test, GHCR clean-up, model-card stats,
+                    latency check, showcase data and preview-card generators
 tests/              unit, API, web, drift, routes, regression-gate tests
 docs/               requirements register, ADRs, architecture, model card, deployment, walkthrough
 .github/workflows/  ci.yml, retrain.yml (reusable), cd.yml, cleanup-images.yml

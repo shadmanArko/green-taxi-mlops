@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Green Taxi Trip Time</title>
   <meta name="description" content="Estimate how long a completed NYC Green Taxi trip takes, and watch the model's health.">
+  <link rel="canonical" href="https://homelab.tailc055f3.ts.net:10000/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Green Taxi Trip Time">
+  <meta property="og:title" content="Green Taxi Trip Time">
+  <meta property="og:description" content="Pick two NYC zones and get a trip-duration estimate. The distance is worked out for you from past Green Taxi trips. Live demo of an end-to-end MLOps system.">
+  <meta property="og:url" content="https://homelab.tailc055f3.ts.net:10000/">
+  <meta property="og:image" content="https://homelab.tailc055f3.ts.net:10000/og/home.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Green Taxi Trip Time: pick a pickup and dropoff zone and get an estimated duration, for example 15 minutes from East Harlem North to LaGuardia Airport">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Green Taxi Trip Time">
+  <meta name="twitter:description" content="Pick two NYC zones, get a duration estimate. Live MLOps demo.">
+  <meta name="twitter:image" content="https://homelab.tailc055f3.ts.net:10000/og/home.png">
+  <meta name="theme-color" content="#0f9d58">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
@@ -20,6 +35,7 @@
         <button class="tab" data-tab="predict" aria-selected="true">Predict</button>
         <button class="tab" data-tab="monitor" aria-selected="false">Model health</button>
         <button class="tab" data-tab="about" aria-selected="false">About</button>
+        <a class="navlink" href="engineering.html">How it was built</a>
       </nav>
       <span id="api-status" class="status" role="status" aria-live="polite"><i></i><span>connecting…</span></span>
     </div>
@@ -36,7 +52,11 @@
         <form id="form" class="card" novalidate>
           <div class="field">
             <label for="pu">Pickup zone</label>
-            <input id="pu" list="zones" autocomplete="off" placeholder="Start typing, e.g. Midtown" required>
+            <div class="combo">
+              <input id="pu" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pu-list" autocomplete="off" spellcheck="false" placeholder="Start typing, e.g. East Harlem" required>
+              <button type="button" class="combo-btn" tabindex="-1" aria-label="Show all pickup zones"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+              <ul id="pu-list" class="combo-list" role="listbox" aria-label="Pickup zones" hidden></ul>
+            </div>
             <small id="pu-hint" class="hint"></small>
           </div>
           <button type="button" id="swap" class="swap" aria-label="Swap pickup and dropoff">
@@ -44,7 +64,11 @@
           </button>
           <div class="field">
             <label for="do">Dropoff zone</label>
-            <input id="do" list="zones" autocomplete="off" placeholder="Start typing, e.g. JFK" required>
+            <div class="combo">
+              <input id="do" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="do-list" autocomplete="off" spellcheck="false" placeholder="Start typing, e.g. LaGuardia" required>
+              <button type="button" class="combo-btn" tabindex="-1" aria-label="Show all dropoff zones"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+              <ul id="do-list" class="combo-list" role="listbox" aria-label="Dropoff zones" hidden></ul>
+            </div>
             <small id="do-hint" class="hint"></small>
           </div>
           <div class="field distance" aria-live="polite">
@@ -59,7 +83,6 @@
               <input id="dist" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" placeholder="e.g. 9.1">
             </div>
           </div>
-          <datalist id="zones"></datalist>
           <p id="form-error" class="error" role="alert" hidden></p>
           <button class="primary" id="go" type="submit">Estimate duration</button>
           <div class="presets" aria-label="Examples">

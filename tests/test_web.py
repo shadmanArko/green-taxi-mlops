@@ -28,8 +28,15 @@ def test_no_inline_script_style_or_handlers() -> None:
     assert " style=" not in HTML
 
 
-def test_app_never_uses_innerhtml() -> None:
-    assert "innerHTML" not in JS and "insertAdjacentHTML" not in JS and "eval(" not in JS
+def strip_comments(text: str) -> str:
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def test_no_script_uses_innerhtml_or_eval() -> None:
+    for script in SITE.glob("*.js"):
+        code = strip_comments(script.read_text())
+        assert "innerHTML" not in code, script.name
+        assert "insertAdjacentHTML" not in code and "eval(" not in code, script.name
 
 
 def test_referenced_assets_exist() -> None:
@@ -67,3 +74,24 @@ def test_distance_is_derived_not_typed_by_default() -> None:
     assert 'id="dist-range"' not in HTML and "api/distance" in JS
     assert 'id="manual"' in HTML  # manual override stays available, off by default
     assert "checked" not in HTML.split('id="manual"', 1)[1].split(">", 1)[0]
+
+
+def test_zone_picker_is_an_accessible_combobox_not_a_datalist() -> None:
+    """A <datalist> filters by the text already in the box, hiding every other zone."""
+    assert "<datalist" not in HTML and ' list="' not in HTML
+    for fid in ("pu", "do"):
+        assert f'id="{fid}" role="combobox"' in HTML
+        assert (
+            f'aria-controls="{fid}-list"' in HTML
+            and f'id="{fid}-list" class="combo-list" role="listbox"' in HTML
+        )
+    # opening always lists every zone: focus/click/chevron call open("") with an empty filter
+    assert 'input.addEventListener("focus", () => { open(""); input.select(); });' in JS
+    assert 'input.addEventListener("input", () => { open(input.value); update(); });' in JS
+    for key in ("ArrowDown", "Enter", "Escape"):
+        assert f'"{key}"' in JS
+
+
+def test_app_links_to_the_engineering_page() -> None:
+    assert 'href="engineering.html"' in HTML
+    assert (SITE / "engineering.html").exists()

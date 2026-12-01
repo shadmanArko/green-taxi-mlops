@@ -11,6 +11,13 @@ A script for showing the project end to end, from the public site to the pipelin
    *Why:* Green taxis rarely serve Midtown, so there is no route history ([model card](model-card.md)).
 4. Tick **I know the metered distance** to override the derived value.
 
+## 1b. The engineering story (2 min) - <https://homelab.tailc055f3.ts.net:10000/engineering.html>
+
+Open **How it was built**. Scroll through: the requirement analysis (filter by department, each requirement links to its code and evidence), the ten
+departments (open a card for what was done and with which tools), then the **architecture**: click *Prediction API* (or any box) to drop from the
+high-level design into its low-level design: step flow, interfaces, key numbers, failure behaviour, tests and code on GitHub. Paste the link into
+Discord to show the preview card that appears without waking the app.
+
 ## 2. Model health (1 min)
 
 Open the **Model health** tab: serving model, drift status, drift per feature with thresholds, and the embedded Evidently report.

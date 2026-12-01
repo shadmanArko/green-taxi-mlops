@@ -14,11 +14,7 @@
 
   async function loadZones() {
     zones = await (await fetch("zones.json")).json();
-    const list = $("zones");
     for (const z of zones) {
-      const o = document.createElement("option");
-      o.value = label(z);
-      list.appendChild(o);
       byLabel.set(label(z).toLowerCase(), z);
       byId.set(z.id, z);
     }
@@ -34,15 +30,137 @@
     return starts.length === 1 ? starts[0] : null;
   }
 
+  // Zone picker. Opening it (click, focus, arrow, chevron) always lists EVERY zone, whatever the box holds;
+  // only typing filters. Choosing a zone replaces the old one and refreshes the distance.
   function bindZone(inputId, hintId) {
-    const input = $(inputId), hint = $(hintId);
+    const input = $(inputId), hint = $(hintId), list = $(`${inputId}-list`);
+    const combo = input.closest(".combo");
+    let items = [];       // currently listed zones, in display order
+    let active = -1;
+    let lastValid = null; // last zone that was successfully chosen
+
     const update = () => {
       const z = resolve(input.value);
+      if (z) lastValid = z;
       input.setAttribute("aria-invalid", input.value && !z ? "true" : "false");
       hint.textContent = z ? `${z.borough} · zone ${z.id}` : input.value ? "Pick a zone from the list" : "";
       return z;
     };
-    input.addEventListener("input", update);
+
+    const isOpen = () => !list.hidden;
+
+    function render(filter) {
+      const q = filter.trim().toLowerCase();
+      const current = resolve(input.value);
+      items = zones.filter((z) => !q || z.zone.toLowerCase().includes(q) || z.borough.toLowerCase().includes(q));
+      list.replaceChildren();
+      if (!items.length) {
+        const none = document.createElement("li");
+        none.className = "none";
+        none.setAttribute("role", "presentation");
+        none.textContent = "No matching zone";
+        list.appendChild(none);
+        active = -1;
+        return;
+      }
+      let borough = null;
+      items.forEach((z, i) => {
+        if (z.borough !== borough) {
+          borough = z.borough;
+          const g = document.createElement("li");
+          g.className = "grp";
+          g.setAttribute("role", "presentation");
+          g.textContent = borough;
+          list.appendChild(g);
+        }
+        const li = document.createElement("li");
+        li.id = `${inputId}-opt-${z.id}`;
+        li.setAttribute("role", "option");
+        li.dataset.index = String(i);
+        li.setAttribute("aria-selected", String(!!current && current.id === z.id));
+        const name = document.createElement("span");
+        name.textContent = z.zone;
+        li.appendChild(name);
+        list.appendChild(li);
+      });
+      const sel = current ? items.findIndex((z) => z.id === current.id) : -1;
+      setActive(sel >= 0 ? sel : q ? 0 : -1, true);
+    }
+
+    function setActive(i, center) {
+      list.querySelector(".active")?.classList.remove("active");
+      active = i;
+      if (i < 0 || !items[i]) { input.removeAttribute("aria-activedescendant"); return; }
+      const el = $(`${inputId}-opt-${items[i].id}`);
+      el.classList.add("active");
+      input.setAttribute("aria-activedescendant", el.id);
+      el.scrollIntoView({ block: center ? "center" : "nearest" });
+    }
+
+    function open(filter = "") {
+      list.hidden = false; // visible before rendering, so the selected zone can be scrolled into view
+      render(filter);
+      combo.classList.add("open");
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    function close() {
+      list.hidden = true;
+      combo.classList.remove("open");
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+
+    function choose(z) {
+      input.value = label(z);
+      close();
+      update();
+      refreshDistance();
+    }
+
+    // Show everything when the user comes to the field with a value in it, and select the text so typing replaces it.
+    input.addEventListener("focus", () => { open(""); input.select(); });
+    input.addEventListener("click", () => { if (!isOpen()) open(""); });
+    input.addEventListener("input", () => { open(input.value); update(); });
+    combo.querySelector(".combo-btn").addEventListener("mousedown", (e) => {
+      e.preventDefault(); // keep focus in the input
+      if (isOpen()) { close(); } else { input.focus(); open(""); }
+    });
+    list.addEventListener("mousedown", (e) => {
+      e.preventDefault(); // choosing must not blur the input first
+      const li = e.target.closest("[role=option]");
+      if (li) choose(items[Number(li.dataset.index)]);
+    });
+    list.addEventListener("mousemove", (e) => {
+      const li = e.target.closest("[role=option]");
+      if (li && Number(li.dataset.index) !== active) setActive(Number(li.dataset.index), false);
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!isOpen()) { open(""); return; }
+        if (!items.length) return;
+        setActive(e.key === "ArrowDown" ? Math.min(active + 1, items.length - 1) : Math.max(active - 1, 0), false);
+      } else if (e.key === "Enter" && isOpen() && active >= 0) {
+        e.preventDefault(); // choose, don't submit the form
+        choose(items[active]);
+      } else if (e.key === "Escape" && isOpen()) {
+        e.preventDefault();
+        close();
+        if (lastValid) input.value = label(lastValid);
+        update();
+      } else if (e.key === "Tab") {
+        close();
+      }
+    });
+    input.addEventListener("blur", () => {
+      close();
+      const z = update();
+      if (z) input.value = label(z);
+      else if (lastValid) { input.value = label(lastValid); update(); }
+      refreshDistance();
+    });
+    // Programmatic changes (presets, swap, defaults) go through here.
     input.addEventListener("change", () => {
       const z = update();
       if (z) input.value = label(z);

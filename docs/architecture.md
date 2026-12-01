@@ -60,6 +60,13 @@ slice more than 5% worse).
 - **Model:** the API appends every served request to a JSONL log; the drift job (Evidently) compares it with the training reference every 6 hours
   and writes an HTML report plus a JSON summary that the UI's *Model health* page shows.
 
+## Link previews and the engineering showcase
+
+Crawlers (Discord, Slack, WhatsApp, Twitter/X, Facebook, Telegram, LinkedIn...) are answered by the gateway from static files with Open Graph tags
+and a 1200x630 card, so sharing a link never wakes the stack ([ADR-0011](adr/0011-link-previews-and-engineering-showcase.md)). The public
+`/engineering.html` page renders the requirement register, departments and the clickable HLD to LLD from two JSON files; one of them is generated
+from `docs/requirements.yaml`, and tests check the page against the repository.
+
 ## Failure behaviour
 
 | Failure | Behaviour |

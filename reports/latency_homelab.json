@@ -1,0 +1,10 @@
+{
+  "measured": "2026-12-01",
+  "where": "home lab, inside the API container, release af4bfc0",
+  "n": 500,
+  "p50_ms": 7.3,
+  "p95_ms": 15.0,
+  "p99_ms": 19.6,
+  "max_ms": 25.6,
+  "tool": "tools/latency_check.py"
+}

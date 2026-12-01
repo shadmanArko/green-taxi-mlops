@@ -14,3 +14,4 @@ Short, numbered records of the decisions that shaped the system (context, decisi
 | [0008](0008-distance-derived-from-zones.md) | Trip distance is derived from the selected zones | Accepted |
 | [0009](0009-train-on-route-distances.md) | Train on the route distances the API serves | Accepted |
 | [0010](0010-home-lab-scale-to-zero-deployment.md) | Home-lab deployment: scale-to-zero, baked model, public via Tailscale Funnel | Accepted, deployed 2026-12-01 (public link verified end to end) |
+| [0011](0011-link-previews-and-engineering-showcase.md) | Link previews that never wake the app, and a public engineering showcase | Accepted |

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it was built · Green Taxi Trip Time</title>
+  <meta name="description" content="Requirements, departments, technology and a clickable high-level to low-level design of an end-to-end MLOps system: data, training, registry, API, drift monitoring, CI/CD and a scale-to-zero home-lab deployment.">
+  <link rel="canonical" href="https://homelab.tailc055f3.ts.net:10000/engineering.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Green Taxi Trip Time">
+  <meta property="og:title" content="How it was built · Green Taxi Trip Time">
+  <meta property="og:description" content="Requirements, departments, technology and a clickable high-level to low-level design of an end-to-end MLOps system, deployed scale-to-zero on a home lab.">
+  <meta property="og:url" content="https://homelab.tailc055f3.ts.net:10000/engineering.html">
+  <meta property="og:image" content="https://homelab.tailc055f3.ts.net:10000/og/engineering.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Architecture overview: data, training, registry, API, drift monitoring, CI/CD and scale-to-zero deployment">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How it was built · Green Taxi Trip Time">
+  <meta name="twitter:description" content="A clickable high-level to low-level design of an end-to-end MLOps system.">
+  <meta name="twitter:image" content="https://homelab.tailc055f3.ts.net:10000/og/engineering.png">
+  <meta name="theme-color" content="#0f9d58">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="engineering.css">
+  <script src="engineering.js" defer></script>
+</head>
+<body class="eng">
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html" aria-label="Green Taxi Trip Time, open the app">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11h.5A1.5 1.5 0 0 1 21 12.5V17h-2v1.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H8v1.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V17H3v-4.5A1.5 1.5 0 0 1 4.500 11H5zm2.200 0h9.600l-1.100-3h-7.400zM6.500 14.800a1.100 1.100 0 1 0 0-2.200 1.100 1.100 0 0 0 0 2.200zm11 0a1.100 1.100 0 1 0 0-2.200 1.100 1.100 0 0 0 0 2.200z"/></svg>
+        <span>Green Taxi <b>Trip Time</b></span>
+      </a>
+      <nav class="secnav" aria-label="Sections">
+        <a href="#requirements">Requirements</a>
+        <a href="#departments">Departments</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#results">Results</a>
+        <a href="#stack">Stack</a>
+        <a href="#journey">Journey</a>
+      </nav>
+      <span class="actions">
+        <a class="btn ghost" href="index.html">Open the app</a>
+        <a class="btn" id="gh-top" href="https://github.com/shadmanArko/green-taxi-mlops" target="_blank" rel="noopener">GitHub</a>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap" aria-labelledby="h-hero">
+      <p class="kicker">Engineering case study</p>
+      <h1 id="h-hero">How a taxi-duration model became a production system</h1>
+      <p class="lead">From a notebook to a versioned, tested, monitored and automatically delivered service that runs for almost nothing on a home lab. Every box below is real and links to the code.</p>
+      <div class="cta">
+        <a class="btn big" href="index.html">Try the live app</a>
+        <a class="btn big ghost" id="gh-hero" href="https://github.com/shadmanArko/green-taxi-mlops" target="_blank" rel="noopener">View the source on GitHub</a>
+      </div>
+      <div id="facts" class="facts-row" aria-label="Key facts"></div>
+      <ol id="flow" class="flowstrip" aria-label="Lifecycle"></ol>
+    </section>
+
+    <section id="requirements" class="sec wrap" aria-labelledby="h-req">
+      <h2 id="h-req">Requirement analysis</h2>
+      <p class="sec-lead" id="req-goal"></p>
+      <div class="req-top">
+        <div class="donut-card card">
+          <svg id="req-donut" viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="Requirement status"></svg>
+          <div id="req-legend" class="legend"></div>
+        </div>
+        <div class="card kinds">
+          <h3>Two kinds of requirement</h3>
+          <p><b>Functional</b>: what the system does (ingest, train, serve, monitor, deliver).</p>
+          <p><b>Non-functional</b>: how well it does it (reproducible, tested, secure, fast, cheap, documented).</p>
+          <p class="muted small">Each one has an owner, the files that implement it and the evidence that proves it. A test fails if a listed file disappears.</p>
+        </div>
+      </div>
+      <div class="filters" id="req-filters" role="group" aria-label="Filter requirements"></div>
+      <div id="req-list" class="req-grid"></div>
+    </section>
+
+    <section id="departments" class="sec wrap" aria-labelledby="h-dep">
+      <h2 id="h-dep">How each department handled it</h2>
+      <p class="sec-lead">One system, ten areas of responsibility. Open a card to see what was done, with which tools, which requirements it covers and where the code is.</p>
+      <div id="dept-grid" class="dept-grid"></div>
+    </section>
+
+    <section id="architecture" class="sec wrap" aria-labelledby="h-arch">
+      <h2 id="h-arch">Architecture: from the big picture to the details</h2>
+      <p class="sec-lead">High-level design first. <b>Click any component</b> to open its low-level design: flow, interfaces, key numbers, failure behaviour, tests and code.</p>
+      <div class="card diagram-card">
+        <div class="diagram-legend"><span class="dot build"></span> build time (laptop or CI) <span class="dot run"></span> run time (home lab)</div>
+        <svg id="hld" class="hld" viewBox="0 0 960 570" role="group" aria-label="High-level design. Select a component for its low-level design."></svg>
+      </div>
+      <article id="lld" class="card lld" aria-live="polite" hidden></article>
+    </section>
+
+    <section id="results" class="sec wrap" aria-labelledby="h-res">
+      <h2 id="h-res">What it achieves, honestly</h2>
+      <div class="charts">
+        <figure class="card chart"><figcaption>Error by model (RMSE in minutes, lower is better)</figcaption><svg id="chart-models" viewBox="0 0 460 190" role="img" aria-label="Model comparison"></svg></figure>
+        <figure class="card chart"><figcaption>Where the model is more or less reliable (RMSE in minutes)</figcaption><svg id="chart-slices" viewBox="0 0 460 250" role="img" aria-label="Error by slice"></svg></figure>
+      </div>
+      <div id="ops" class="ops-row"></div>
+      <p class="muted small">Held-out last 20% of January 2024 by time. Full numbers, limits and slice tables are in the model card.</p>
+    </section>
+
+    <section id="stack" class="sec wrap" aria-labelledby="h-stack">
+      <h2 id="h-stack">Technology used, and why</h2>
+      <div id="stack-grid" class="stack-grid"></div>
+    </section>
+
+    <section id="journey" class="sec wrap" aria-labelledby="h-journey">
+      <h2 id="h-journey">How it was built, step by step</h2>
+      <ol id="timeline" class="timeline"></ol>
+    </section>
+
+    <section class="sec wrap end" aria-label="Links">
+      <div class="card endcard">
+        <h2>Read the code</h2>
+        <p>Everything is open: pipeline, API, UI, workflows, infrastructure, decision records and the model card.</p>
+        <div class="cta"><a class="btn big" id="gh-end" href="https://github.com/shadmanArko/green-taxi-mlops" target="_blank" rel="noopener">github.com/shadmanArko/green-taxi-mlops</a>
+          <a class="btn big ghost" id="docs-end" href="https://github.com/shadmanArko/green-taxi-mlops/blob/main/docs/model-card.md" target="_blank" rel="noopener">Model card</a>
+          <a class="btn big ghost" href="index.html">Open the app</a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot"><span>Data: NYC Taxi &amp; Limousine Commission</span><span>Built with the neuefische MLOps template as a starting point</span></footer>
+</body>
+</html>

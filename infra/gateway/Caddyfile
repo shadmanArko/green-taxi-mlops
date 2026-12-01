@@ -1,6 +1,10 @@
 # Always-on front door with scale-to-zero (ADR-0010). Requests wake the "green-taxi-serving"
 # group (web + api) through Sablier; after SABLIER_SESSION_DURATION without traffic
 # Sablier stops them again. This gateway belongs to this project only.
+#
+# Link previews (ADR-0011): chat apps and social sites fetch a shared link with a crawler. A crawler
+# must not wake the stack, and would otherwise get Sablier's waiting page instead of our title and
+# image. So the gateway itself answers crawlers with a static card and serves the card images.
 {
 	admin off
 	auto_https off # TLS is terminated by Tailscale Funnel in front of this
@@ -13,9 +17,25 @@
 		respond "ok" 200
 	}
 
+	# Preview images (1200x630 PNG) for the Open Graph / Twitter cards. Static, never wakes anything.
+	handle /og/* {
+		header Cache-Control "public, max-age=3600"
+		root * /srv/preview
+		file_server
+	}
+
+	# Known link-preview crawlers get the static page with the meta tags, without waking the stack.
+	@crawler header_regexp ua User-Agent (?i)(discordbot|twitterbot|slackbot|slack-imgproxy|facebookexternalhit|facebot|whatsapp|telegrambot|linkedinbot|embedly|skypeuripreview|redditbot|mastodon|bluesky|pinterestbot|googlebot|bingbot|applebot|signal)
+	handle @crawler {
+		header Cache-Control "public, max-age=300"
+		root * /srv/preview
+		try_files {path} /index.html
+		file_server
+	}
+
 	# API calls wait (up to 90 s) while the group starts, then pass through unchanged.
 	@api path /api/*
-	route @api {
+	handle @api {
 		sablier http://sablier:10000 {
 			group green-taxi-serving
 			session_duration {$SABLIER_SESSION_DURATION:15m}
@@ -27,7 +47,7 @@
 	}
 
 	# Browsers get a "waking up" page that refreshes itself until the site is ready.
-	route {
+	handle {
 		sablier http://sablier:10000 {
 			group green-taxi-serving
 			session_duration {$SABLIER_SESSION_DURATION:15m}

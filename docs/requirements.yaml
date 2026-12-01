@@ -2,8 +2,9 @@
 # tests/test_requirements.py checks that listed paths exist.
 product: Green Taxi Trip Duration
 goal: >
-  Estimate NYC Green Taxi trip duration (historical replay: trip_distance is known only after the trip)
-  on a reproducible, monitored platform deployed to a home lab.
+  Estimate how long an NYC Green Taxi trip takes from its pickup and dropoff zones (the distance is derived
+  from past trips on the route; a known metered distance can be supplied) on a reproducible, monitored
+  platform that runs almost for free on a home lab.
 
 functional:
   - id: FR-01
@@ -104,6 +105,27 @@ functional:
     implemented_in: [src/greentaxi/routes.py, src/greentaxi/api.py, src/greentaxi/zone_centroids.json, services/web/site/app.js]
     evidence: [tests/test_routes.py::test_predict_route_uses_derived_distance_and_logs_it, tests/test_routes.py::test_out_of_fold_distances_never_use_the_rows_own_value, tests/test_routes.py::test_serving_features_replace_the_metered_distance, reports/route_eval.json]
 
+  - id: FR-17
+    title: "Zone picker opens with every zone, filters while typing, and a new choice replaces the old one and refreshes the distance"
+    owner: Web
+    status: done
+    implemented_in: [services/web/site/app.js, services/web/site/style.css, services/web/site/index.html]
+    evidence: [tests/test_web.py::test_zone_picker_is_an_accessible_combobox_not_a_datalist, checked in browser (263 zones on open, filter, keyboard, revert on invalid text)]
+
+  - id: FR-18
+    title: "Engineering showcase: requirements, departments, technology, and a clickable high-level to low-level design, linked to the code"
+    owner: Docs
+    status: done
+    implemented_in: [services/web/site/engineering.html, services/web/site/engineering.js, services/web/site/data/engineering.json, tools/build_site_data.py]
+    evidence: [tests/test_engineering_page.py::test_every_code_path_in_the_showcase_exists, tests/test_engineering_page.py::test_requirements_json_is_in_sync_with_the_register]
+
+  - id: FR-19
+    title: "Shared links show a preview card (title, description, image) without waking the scale-to-zero app"
+    owner: DevOps
+    status: done
+    implemented_in: [infra/gateway/Caddyfile, infra/gateway/preview/index.html, infra/gateway/preview/engineering.html, tools/make_og_images.py]
+    evidence: [tests/test_link_previews.py::test_gateway_answers_crawlers_from_static_files, crawler user-agents tested against the gateway while everything was asleep]
+
 non_functional:
   - id: NFR-01
     title: "Reproducible: uv sync --locked, Python 3.13, dvc repro rebuilds data to model"
@@ -126,9 +148,9 @@ non_functional:
   - id: NFR-04
     title: "API p95 latency < 100 ms for a single prediction"
     owner: API
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [src/greentaxi/api.py, tools/latency_check.py]
+    evidence: [reports/latency_homelab.json]
   - id: NFR-05
     title: "Loose coupling via contracts: feature schema and registry alias only"
     owner: Architecture
