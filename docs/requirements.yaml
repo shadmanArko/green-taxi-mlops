@@ -87,9 +87,9 @@ functional:
   - id: FR-14
     title: "GitHub Actions retraining logged to MLflow"
     owner: CI/CD
-    status: partial  # workflows written; verified once the first CI/CD run is green
+    status: done
     implemented_in: [.github/workflows/retrain.yml, tools/check_regression.py]
-    evidence: [tests/test_regression_gate.py::test_real_regression_fails_with_a_readable_message]
+    evidence: [CI run green (Retrain + regression gate job); metrics diff printed in the run summary]
   - id: FR-15
     title: "Drift-triggered retrain and shifted-batch demo (bonus)"
     owner: MLOps
@@ -120,9 +120,9 @@ non_functional:
   - id: NFR-03
     title: "Security: gitleaks, image scan, pinned actions, non-root containers, no default credentials in deployment"
     owner: Security
-    status: partial  # workflows written; verified once the first CI/CD run is green
+    status: done
     implemented_in: [.github/workflows/ci.yml, infra/server/compose.yaml, infra/gateway/compose.yaml]
-    evidence: [grype scan + gitleaks in CI; compose hardening]
+    evidence: [CI hooks + gitleaks full history + grype scan green; compose hardening verified on the server]
   - id: NFR-04
     title: "API p95 latency < 100 ms for a single prediction"
     owner: API
@@ -138,9 +138,9 @@ non_functional:
   - id: NFR-06
     title: "CD publishes amd64 images with SBOM and provenance to GHCR from green main"
     owner: CI/CD
-    status: partial  # workflows written; verified once the first CI/CD run is green
+    status: done
     implemented_in: [.github/workflows/cd.yml]
-    evidence: [CD run summary lists digests]
+    evidence: [CD run green: signed amd64 images for api, web, monitor, gateway published by commit SHA]
   - id: NFR-07
     title: "Ports bound to 127.0.0.1; public access by tunnel only; admin tools private"
     owner: DevOps

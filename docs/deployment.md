@@ -1,5 +1,7 @@
 # Deployment (home lab)
 
+**Live:** <https://homelab.tailc055f3.ts.net:10000> (Tailscale Funnel -> scale-to-zero gateway). First visit after 15 idle minutes shows a "waking up" page for ~6 s.
+
 Everything runs on one Linux server (`homelab`, amd64) reachable over Tailscale. Architecture and measurements: [ADR-0010](adr/0010-home-lab-scale-to-zero-deployment.md).
 
 ```text
@@ -53,3 +55,16 @@ The packages must be public (or the server logged in to GHCR): GitHub -> Package
 
 Pinned base images (tag + digest); ports on `127.0.0.1` only; non-root, `cap_drop: ALL`, `no-new-privileges`, read-only root filesystem with a small `tmpfs`;
 CPU/memory/PID limits; log rotation; own compose projects and networks; the Docker socket is reachable only through a proxy that allows list/inspect/start/stop.
+
+## Verified on the public link (2026-12-01)
+
+Cold request (everything stopped) 6.4 s, warm 85-170 ms over the internet; browsers get the self-refreshing "waking up" page first. Reachable: `/`, `/api/ready`,
+`/api/model`, `/api/distance`, `/api/monitoring/drift`, `POST /api/predict/route`. 404: `/api/metrics`, `/api/docs`, `/api/openapi.json`,
+`/api/predict`, `/api/predict/batch`. A burst of 40 parallel predictions: 16 served, 24 rate-limited (HTTP 429).
+
+## Known limitations
+
+- **One shared rate-limit bucket.** nginx sees the gateway's address for every visitor (Funnel -> Caddy -> nginx), so the 5 requests/s limit is global, not per
+  visitor: one heavy user can briefly 429 others. Fixing it means trusting and forwarding the real client address through Caddy.
+- Production serves the baked model, not the MLflow registry (ADR-0010).
+- Drift needs >= 500 logged requests and refreshes every 6 hours.
