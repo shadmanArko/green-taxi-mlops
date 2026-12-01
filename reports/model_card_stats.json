@@ -1,0 +1,138 @@
+{
+  "test_trips": 10478,
+  "test_period": [
+    "2024-01-25 20:49:03",
+    "2024-01-31 23:57:29"
+  ],
+  "overall": {
+    "rmse": 5.316,
+    "mae": 3.573,
+    "r2": 0.641
+  },
+  "mean_actual_min": 13.76,
+  "within_3_min_share": 0.567,
+  "within_5_min_share": 0.787,
+  "by_distance_band": {
+    "long (>=3 mi)": {
+      "trips": 2594.0,
+      "share": 0.2476,
+      "rmse": 6.816,
+      "mae": 5.041,
+      "bias_min": -0.32,
+      "mean_actual_min": 23.1
+    },
+    "medium (1-3 mi)": {
+      "trips": 6500.0,
+      "share": 0.6203,
+      "rmse": 4.696,
+      "mae": 3.136,
+      "bias_min": -0.149,
+      "mean_actual_min": 11.52
+    },
+    "short (<1 mi)": {
+      "trips": 1384.0,
+      "share": 0.1321,
+      "rmse": 4.829,
+      "mae": 2.876,
+      "bias_min": 0.126,
+      "mean_actual_min": 6.74
+    }
+  },
+  "by_pickup_borough": {
+    "Bronx": {
+      "trips": 130.0,
+      "share": 0.0124,
+      "rmse": 9.562,
+      "mae": 6.537,
+      "bias_min": -1.86,
+      "mean_actual_min": 18.26
+    },
+    "Brooklyn": {
+      "trips": 1404.0,
+      "share": 0.134,
+      "rmse": 6.609,
+      "mae": 4.491,
+      "bias_min": -0.692,
+      "mean_actual_min": 17.7
+    },
+    "Manhattan": {
+      "trips": 6442.0,
+      "share": 0.6148,
+      "rmse": 4.535,
+      "mae": 3.17,
+      "bias_min": -0.043,
+      "mean_actual_min": 12.78
+    },
+    "Queens": {
+      "trips": 2494.0,
+      "share": 0.238,
+      "rmse": 5.957,
+      "mae": 3.922,
+      "bias_min": -0.044,
+      "mean_actual_min": 13.82
+    }
+  },
+  "by_daypart": {
+    "night 0-5": {
+      "trips": 578.0,
+      "share": 0.0552,
+      "rmse": 6.395,
+      "mae": 4.569,
+      "bias_min": 1.605,
+      "mean_actual_min": 13.08
+    },
+    "am peak 6-9": {
+      "trips": 1659.0,
+      "share": 0.1583,
+      "rmse": 5.638,
+      "mae": 3.759,
+      "bias_min": -0.65,
+      "mean_actual_min": 14.39
+    },
+    "midday 10-15": {
+      "trips": 3645.0,
+      "share": 0.3479,
+      "rmse": 5.351,
+      "mae": 3.541,
+      "bias_min": -0.763,
+      "mean_actual_min": 14.68
+    },
+    "pm peak 16-19": {
+      "trips": 3086.0,
+      "share": 0.2945,
+      "rmse": 5.08,
+      "mae": 3.347,
+      "bias_min": -0.435,
+      "mean_actual_min": 13.34
+    },
+    "evening 20-23": {
+      "trips": 1510.0,
+      "share": 0.1441,
+      "rmse": 4.866,
+      "mae": 3.529,
+      "bias_min": 1.755,
+      "mean_actual_min": 11.97
+    }
+  },
+  "by_distance_source": {
+    "estimated": {
+      "trips": 1415.0,
+      "share": 0.135,
+      "rmse": 8.539,
+      "mae": 6.157,
+      "bias_min": -1.252,
+      "mean_actual_min": 23.47
+    },
+    "observed": {
+      "trips": 9063.0,
+      "share": 0.865,
+      "rmse": 4.614,
+      "mae": 3.17,
+      "bias_min": 0.016,
+      "mean_actual_min": 12.24
+    }
+  },
+  "pickup_zones_with_route_history_share": 0.977,
+  "observed_routes": 912,
+  "circuity_factor": 1.2625
+}

@@ -1,6 +1,6 @@
 # ADR-0010: Home-lab deployment: scale-to-zero, baked model, public via Tailscale Funnel
 
-- **Status:** Accepted (rollout needs the operator's go-ahead for the public link)
+- **Status:** Accepted, deployed 2026-12-01 (public link verified end to end)
 - **Date:** 2026-12-01
 
 ## Context

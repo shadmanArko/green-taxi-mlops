@@ -1,173 +1,136 @@
-# MLOps Project
+# Green Taxi Trip Time
 
-Use this repository as a **template** for your MLOps project. You will turn a notebook-based taxi trip-duration model into a reproducible MLOps workflow. You version training data with DVC, track runs with MLflow, automate training with GitHub Actions, serve predictions through an API, and monitor the system with Evidently, Prometheus, and Grafana.
+[![CI](https://github.com/shadmanArko/green-taxi-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/shadmanArko/green-taxi-mlops/actions/workflows/ci.yml)
+![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
+![uv](https://img.shields.io/badge/deps-uv-purple)
 
-The training notebook is included so you can start from the model used in the monitoring lesson. Keep your project small and use pull requests in your own repository to track your work, even when working alone.
+An end-to-end **MLOps** system that estimates how long an NYC Green Taxi trip takes from the pickup and dropoff
+zones: versioned data, tracked experiments, a gated model registry, an API, drift monitoring, automated CI/CD and a
+scale-to-zero deployment on a home lab.
 
-## Learning Objectives
+**Try it: <https://homelab.tailc055f3.ts.net:10000>** (the first visit after a quiet period wakes the app: a few seconds).
 
-By the end of this repository, you should be able to:
+It started from the neuefische MLOps template (a taxi notebook plus an Iris reference solution, kept in
+[`01-train-ml-model.ipynb`](01-train-ml-model.ipynb) and [`solution/`](solution/)) and was built the way a production team would:
+requirements first, [ADRs](docs/adr/README.md), tests, a real pipeline, and a public deployment.
 
-- Convert notebook experimentation into reusable training code.
-- Automate retraining with GitHub Actions.
-- Version training data and model artifacts with DVC and MLflow.
-- Serve a trained model through an API.
-- Monitor model behavior, data quality and operational metrics with an observability stack.
+## What it does
 
-## Learning Path
+Pick two zones; the API works out the typical road distance for that route from past trips and predicts the duration.
 
-| File / Folder | Description |
-|---|---|
-| [**Project Description**](project-description.md) | Assignment brief, deliverables, and suggested milestones. |
-| [**01 - Train an ML Model**](01-train-ml-model.ipynb) | Supplied taxi training notebook to refactor into reusable Python code. |
+| Pickup to dropoff | Distance (derived) | Estimate |
+|---|---|---|
+| East Harlem North to Upper East Side North | 2.0 mi (942 past trips) | about 12 min |
+| East Harlem North to LaGuardia Airport | 6.7 mi (145 past trips) | about 15 min |
 
-### Additional Folders and Files
+Entering a known metered distance is optional and slightly more accurate. See the [model card](docs/model-card.md) for honest
+accuracy numbers and limits (for example: Green taxis rarely serve Midtown, so those routes are map-based guesses).
 
-| File / Folder | Description |
-|---|---|
-| [**assets**](assets/) | Visual aids referenced in the repository. |
-| [**solution/README.md**](solution/README.md) | Optional reference workflow using Iris, DVC, MLflow, FastAPI, and monitoring. |
-| [**solution/src**](solution/src/) | Data preparation, training, API, and report scripts for the reference solution. |
-| [**solution/monitoring**](solution/monitoring/) | Prometheus configuration and provisioned Grafana dashboard. |
-| [**solution/docker-compose.yaml**](solution/docker-compose.yaml) | The three-service reference stack. |
-| [**.github/workflows/reference-solution.yaml**](.github/workflows/reference-solution.yaml) | Existing workflow that validates the reference pipeline and API. |
-| [**pyproject.toml**](pyproject.toml) | Project configuration and dependencies. |
-| [**uv.lock**](uv.lock) | Dependency lock file shared by the notebook and reference solution. |
-
-The starter notebook comes from [mle-monitoring-in-ml](https://github.com/neuefische/mle-monitoring-in-ml/blob/2a805a98f7d6cf2266b291c0984c98f93bc6d9d3/01-train-ml-model.ipynb). The Iris solution illustrates the operational workflow; it is not a replacement for refactoring your taxi model.
-
-## Project Flow
+## Architecture
 
 ```mermaid
-flowchart TD
-    A["Training data"] --> B["DVC versioning"]
-    B --> C["GitHub Actions training job"]
-    C --> D["MLflow run tracking"]
-    C --> E["Trained model artifact"]
-    E --> F["Prediction API"]
-    F --> G["Prometheus metrics"]
-    F --> H["Evidently monitoring"]
-    G --> I["Grafana dashboards"]
-    H --> J["HTML drift report"]
+flowchart LR
+    TLC[(NYC TLC<br/>Green Taxi parquet)] --> ING[ingest + verify<br/>checksum manifest]
+    ING --> DVC[(DVC pipeline)]
+    DVC --> TR[train: baseline, linear,<br/>LightGBM, temporal split]
+    TR --> ML[(MLflow runs<br/>+ registry)]
+    TR --> ART[model.joblib +<br/>route_distances.json]
+    ART --> IMG[container image<br/>tag = commit SHA]
+    IMG --> GW{Caddy + Sablier<br/>scale-to-zero}
+    GW --> WEB[web UI + nginx<br/>allow-list proxy]
+    WEB --> API[FastAPI<br/>/predict/route]
+    API --> LOG[request log]
+    LOG --> DR[Evidently drift job<br/>every 6 h]
+    DR --> API
+    FUN((Tailscale Funnel)) --> GW
+    U((visitors)) --> FUN
 ```
 
-## Local Data Services
+More: [architecture](docs/architecture.md) | [deployment runbook](docs/deployment.md) | [walkthrough](docs/walkthrough.md).
 
-The notebook uses a local MLflow SQLite tracking store. The reference solution provides an API, Prometheus, and Grafana through Docker Compose:
+## Results (held-out last 20% of January 2024, split by time)
 
-| Service | Local URL |
+| Model | RMSE (min) | MAE (min) | R2 |
+|---|---|---|---|
+| Mean baseline | 8.88 | 6.46 | 0.00 |
+| Linear regression | 5.59 | 3.81 | 0.60 |
+| **LightGBM (served)** | **5.32** | **3.57** | **0.64** |
+
+Scored with the route distances users actually get. With a real metered distance the same model reaches RMSE 4.65 / MAE 3.21.
+How the numbers moved as the design changed is recorded in [ADR-0008](docs/adr/0008-distance-derived-from-zones.md) and
+[ADR-0009](docs/adr/0009-train-on-route-distances.md).
+
+## Quick start
+
+Requirements: [uv](https://docs.astral.sh/uv/) 0.13+, Docker (for the stack).
+
+```bash
+uv sync                      # Python 3.13, locked dependencies
+make train                   # dvc repro: ingest -> train -> reference -> route evaluation
+make promote                 # gate the new model into the MLflow @champion alias
+make check                   # hooks, mypy --strict, tests with an 85% coverage floor
+make up                      # API + web + drift + Prometheus + Grafana (all on 127.0.0.1)
+make traffic                 # replay realistic requests; `make traffic-shifted` simulates drift
+```
+
+| Service (local) | URL |
 |---|---|
-| Notebook MLflow UI (when started) | <http://127.0.0.1:5000> |
-| Reference prediction API / Swagger UI | <http://127.0.0.1:8000/docs> |
-| Prometheus targets | <http://127.0.0.1:9090/targets> |
-| Grafana | <http://127.0.0.1:3000> |
-
-Grafana's initial local login is `admin` / `admin`. These services and default credentials are for local learning, not public deployment. Follow [solution/README.md](solution/README.md) to start the reference stack.
-
-## Prerequisites
-
-- **Docker Desktop**: required for the reference monitoring stack and for validating a containerized project. Follow the [installation instructions](https://docs.docker.com/get-docker/) if you do not have it yet. Make sure it is **installed and running** before starting the containers.
-
-## Setup
-
-Use [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.5 or newer
-and Python 3.13.17 or a newer 3.13 patch release, as defined in
-[`.python-version`](.python-version).
-
-Rebuild existing Docker images with `--pull --no-cache` after this update
-to refresh their system certificates and dependencies.
-
-> [!NOTE]
-> Throughout these steps, text in angle brackets like `<repo-name>` is a **placeholder**. Replace it, including the `< >` brackets, with your own value. For example, `cd <repo-name>` becomes `cd mle-mlops-project`.
-
-### 1. Use This Repository as a Template
-
-Click **Use this template** on GitHub.
-
-When creating the repository:
-
-- Set yourself as the **Owner**
-- Choose a repository name
-- Disable **Include all branches**
-- Click **Create repository**
-
-> [!IMPORTANT]
-> If you are working in pairs or groups, only **one person** should complete this step.
-
----
-
-### 2. Add Collaborators (Pairs/Groups Only)
-
-If working with teammates:
-
-1. Open the repository on GitHub
-2. Go to **Settings → Collaborators**
-3. Add your teammates as collaborators
-4. Share the repository link with your team
-
-Teammates should accept the invitation before continuing.
-
----
-
-### 3. Clone the Repository
-
-Copy the SSH URL from the **Code** button on GitHub, then run:
+| Web UI | <http://127.0.0.1:8088> |
+| API docs | <http://127.0.0.1:8000/docs> |
+| Prometheus / Grafana | <http://127.0.0.1:9090> / <http://127.0.0.1:3000> (password in `secrets/grafana_admin_password`) |
 
 ```bash
-git clone <copied-ssh-url>
+curl -s -X POST http://127.0.0.1:8000/predict/route -H 'Content-Type: application/json' \
+  -d '{"PULocationID": 74, "DOLocationID": 236}'
 ```
 
-The copied SSH URL will look like `git@github.com:<your-username>/<repo-name>.git`.
+## Repository layout
 
----
-
-### 4. Move into the Project Folder and Install Dependencies
-
-This project uses Python 3.13. The command below installs all dependencies and creates a virtual environment in `.venv/`.
-
-```bash
-cd <repo-name>
-uv sync
+```text
+src/greentaxi/      ingest, preprocess, routes (distance table), models, train, promote, api, drift, traffic
+services/api/       Dockerfile: `api` (serving) and `monitor` (drift job) targets
+services/web/       static UI + nginx allow-list proxy (strict CSP, rate limits)
+infra/compose/      local stack with Prometheus and Grafana
+infra/gateway/      scale-to-zero gateway (Caddy + Sablier + socket proxy)
+infra/server/       home-lab compose, deploy script, drift/prune timers (systemd user units)
+monitoring/         Prometheus config, provisioned Grafana dashboard, drift reference
+tools/              zone data builders, regression gate, image smoke test, GHCR clean-up, model-card stats
+tests/              unit, API, web, drift, routes, regression-gate tests
+docs/               requirements register, ADRs, architecture, model card, deployment, walkthrough
+.github/workflows/  ci.yml, retrain.yml (reusable), cd.yml, cleanup-images.yml
+dvc.yaml            ingest -> train -> reference, route_eval
 ```
 
-The notebook and `solution/` share this environment. Do not create another environment inside `solution/`.
+## Engineering practices
 
----
+- **Requirements first:** [`docs/requirements.yaml`](docs/requirements.yaml) lists functional and non-functional requirements with
+  implementation and evidence; a test checks that every referenced path exists.
+- **Reproducible:** locked dependencies (`uv.lock`), DVC pipeline, deterministic training, data checksummed on ingest.
+- **Honest evaluation:** temporal split, out-of-fold route features (no leakage), a promotion gate that re-scores the champion on the
+  same data, slice metrics ([model card](docs/model-card.md)).
+- **Quality gates:** Ruff, `mypy --strict`, pytest with coverage floor, pre-commit, Conventional Commits, gitleaks (history), hadolint, actionlint.
+- **CI/CD:** CI retrains from scratch and fails if the model regresses against the previous commit; CD publishes signed amd64 images
+  (SBOM + provenance) to GHCR; Grype scan on the images.
+- **Secure by default:** non-root read-only containers, dropped capabilities, loopback ports, secret files, an API allow-list at the proxy,
+  strict CSP, no default credentials.
+- **Cheap to run:** scale-to-zero; only a ~50 MB gateway stays up while idle.
 
-### 5. Create the Environment File
+## Mapping to the original assignment
 
-Copy the template once:
+| Deliverable | Where |
+|---|---|
+| Training code outside the notebook | [`src/greentaxi/train.py`](src/greentaxi/train.py), [`preprocess.py`](src/greentaxi/preprocess.py) |
+| Data versioned with DVC | [`dvc.yaml`](dvc.yaml), `dvc.lock` |
+| MLflow runs and artifacts | every training run; registry with `champion` / `previous` aliases ([ADR-0004](docs/adr/0004-gated-promotion-with-registry-aliases.md)) |
+| Retraining in GitHub Actions | [`retrain.yml`](.github/workflows/retrain.yml), used by [`ci.yml`](.github/workflows/ci.yml) |
+| Model served through an API | [`src/greentaxi/api.py`](src/greentaxi/api.py) |
+| Prometheus, Grafana, Evidently | [`monitoring/`](monitoring/), [`drift.py`](src/greentaxi/drift.py), [ADR-0006](docs/adr/0006-drift-monitoring-design.md) |
+| Bonus: shifted batch and drift | `make traffic-shifted`; drift-triggered retraining is **not** implemented |
+| Bonus: smoke tests | `tools/smoke_images.sh`, API and web tests |
 
-```bash
-cp .env.example .env
-```
+The original assignment text is in [docs/assignment.md](docs/assignment.md).
 
-Keep the default local tracking URI for the taxi notebook. The Iris reference solution manages its own tracking store in `solution/mlflow.db`.
+## Credits
 
-> [!CAUTION]
-> Never commit `.env`. It is git-ignored because environment files often hold secrets. Only `.env.example`, with placeholder or default values, belongs in the repository.
-
----
-
-### 6. Open the Repository in VS Code
-
-> [!NOTE]
-> Make sure you open VS Code from the project root so it automatically detects the environment created by `uv sync`.
-
-Launch VS Code in the project root folder:
-
-```bash
-code .
-```
-
-Then open [01-train-ml-model.ipynb](01-train-ml-model.ipynb) and select the Python environment created by `uv sync` as the kernel.
-
-Run the notebook from the project root. Python commands use `uv run`, so the environment is selected automatically; no manual activation is needed.
-
-## References & Further Reading
-
-- [DVC Pipelines](https://dvc.org/doc/user-guide/pipelines): Version training inputs and reproduce dependent stages.
-- [MLflow Model Registry Workflows](https://mlflow.org/docs/latest/ml/model-registry/workflow/): Register models, manage versions, and assign aliases.
-- [Evidently Reports](https://docs.evidentlyai.com/docs/library/report): Compare reference and current datasets and export reports.
-- [Prometheus Overview](https://prometheus.io/docs/introduction/overview/): Understand metric scraping, time series, and PromQL queries.
-- [Grafana Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/): Load data sources and dashboards from version-controlled files.
+Template and Iris reference: neuefische. Data: [NYC Taxi & Limousine Commission](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
+trip records and taxi zone files. The template content in this repository keeps its original terms; no license file is added here.

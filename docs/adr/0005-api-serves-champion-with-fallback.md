@@ -1,6 +1,6 @@
 # ADR-0005: API serves the registry champion, hot-reloaded, with a local fallback
 
-- **Status:** Accepted
+- **Status:** Accepted for local/registry mode; production serves the packaged artifact (see ADR-0010)
 - **Date:** 2026-12-01
 
 ## Decision

@@ -1,6 +1,6 @@
 # Green Taxi Trip-Duration MLOps — Requirements & Delivery Plan
 
-Status: **DRAFT for approval** · Date: 2026-12-01 · Base: `neuefische/mle-mlops-project` (remote `upstream`)
+Status: **Historical planning document** (written before the build; delivered, with changes recorded in the ADRs). Current status of every requirement: [requirements.yaml](requirements.yaml). · Date: 2026-12-01 · Base: `neuefische/mle-mlops-project` (remote `upstream`)
 
 Goal: turn the supplied notebook (Green Taxi, Jan 2024, `LinearRegression` on pickup zone, dropoff zone and
 `trip_distance`) into a production-style system, built to the same standard as

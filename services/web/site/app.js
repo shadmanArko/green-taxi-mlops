@@ -2,8 +2,9 @@
 // No innerHTML anywhere: every server/user value goes through textContent (strict CSP, no XSS surface).
 (() => {
   const $ = (id) => document.getElementById(id);
-  // Mean absolute error (minutes) on held-out January trips: reports/route_eval.json
-  const MAE = { auto: 3.6, manual: 3.2 };
+  // Mean absolute error (minutes) on held-out January trips.
+  // by where the distance came from (reports/model_card_stats.json, by_distance_source)
+  const MAE = { observed: 3.2, estimated: 6.2, override: 3.2 };
   let zones = [];
   const byLabel = new Map();
   const byId = new Map();
@@ -145,7 +146,7 @@
     $("empty").hidden = true;
     $("out").hidden = false;
     $("minutes").textContent = min.toFixed(0);
-    const mae = res.distance_source === "override" ? MAE.manual : MAE.auto;
+    const mae = MAE[res.distance_source];
     $("range").textContent = `Typically within about ±${mae} min on past trips (${min.toFixed(1)} min exactly)`;
     $("dist-used").textContent = `${res.distance_miles.toFixed(1)} mi · ${{ observed: "route average", estimated: "map estimate", override: "your input" }[res.distance_source]}`;
     $("route").textContent = `${pu.zone} → ${dp.zone}`;

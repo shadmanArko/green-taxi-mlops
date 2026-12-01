@@ -1,14 +1,16 @@
+> **Original assignment material** from the neuefische template this project started from. The project's own README is [../README.md](../README.md).
+
 # Project Description
 
 This project is intentionally small, but it mirrors the workflow of a real production ML system. The emphasis is not on building a more complex model, but on showing that the full path from training to deployment to monitoring is reproducible, automated, and easy to inspect.
 
 ## Main Task
 
-Build a small but complete MLOps workflow around the model you trained during the Evidently introduction. A copy of the training notebook is supplied in [01-train-ml-model.ipynb](01-train-ml-model.ipynb), so you do not need to retrieve it from another repository.
+Build a small but complete MLOps workflow around the model you trained during the Evidently introduction. A copy of the training notebook is supplied in [01-train-ml-model.ipynb](../01-train-ml-model.ipynb), so you do not need to retrieve it from another repository.
 
 The supplied model uses completed taxi trips for historical replay. `trip_distance` is the taximeter distance measured during the trip, not an estimate available at pickup. Keep that scope explicit when presenting your API and monitoring results.
 
-If you want a runnable baseline to compare your own work against, see the reference implementation in [solution/README.md](solution/README.md). It uses Iris to demonstrate the same operational steps with a small local dataset; your project should refactor the supplied taxi model.
+If you want a runnable baseline to compare your own work against, see the reference implementation in [solution/README.md](../solution/README.md). It uses Iris to demonstrate the same operational steps with a small local dataset; your project should refactor the supplied taxi model.
 
 Your final project should show that you can move from experimentation to operations:
 
@@ -27,7 +29,7 @@ Your final project should show that you can move from experimentation to operati
 
 Suggested steps:
 
-- Start from [01-train-ml-model.ipynb](01-train-ml-model.ipynb) and verify its baseline before refactoring.
+- Start from [01-train-ml-model.ipynb](../01-train-ml-model.ipynb) and verify its baseline before refactoring.
 - Create a small training entry point such as `src/train.py`.
 - Move preprocessing, training and evaluation into reusable functions.
 - Save the trained artifact in a predictable location.
@@ -63,7 +65,7 @@ Hints:
 
 **Objective:** Run the training pipeline automatically from CI.
 
-The supplied [reference workflow](.github/workflows/reference-solution.yaml) validates the Iris solution only. Create or adapt a workflow for your taxi pipeline; a successful reference run does not validate your own training code.
+The supplied [reference workflow](../.github/workflows/reference-solution.yaml) validates the Iris solution only. Create or adapt a workflow for your taxi pipeline; a successful reference run does not validate your own training code.
 
 Suggested steps:
 
