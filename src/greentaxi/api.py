@@ -13,11 +13,9 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import joblib
-import mlflow
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from mlflow import MlflowClient
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
     CollectorRegistry,
@@ -61,6 +59,9 @@ def load_champion() -> LoadedModel:
     try:
         uri = os.getenv("MLFLOW_TRACKING_URI")
         if uri:
+            import mlflow
+            from mlflow import MlflowClient
+
             mlflow.set_tracking_uri(uri)
             mv = MlflowClient().get_model_version_by_alias(config.REGISTERED_MODEL, "champion")
             model = mlflow.sklearn.load_model(f"models:/{config.REGISTERED_MODEL}@champion")

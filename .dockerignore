@@ -1,15 +1,10 @@
-.git
-.venv
-data
-models
-mlruns
-mlartifacts
-mlflow.db
-monitoring
-reports
-solution
+# Allow-list: the API/monitor build context is code + the trained artifacts, nothing else.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!models/model.joblib
+!models/route_distances.json
+!monitoring/reference.parquet
 **/__pycache__
-.mypy_cache
-.ruff_cache
-.pytest_cache
-.coverage

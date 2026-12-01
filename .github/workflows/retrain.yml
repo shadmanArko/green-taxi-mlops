@@ -1,0 +1,83 @@
+# Reproduce the DVC pipeline (ingest -> train -> reference -> route_eval), log every run to MLflow,
+# and gate the result against the committed baseline. Reused by CI (workflow_call), runnable by
+# hand (workflow_dispatch) and scheduled monthly so a silent dependency or data-source change
+# cannot degrade the model unnoticed. The trained artifacts are uploaded for the image build.
+name: Retrain
+
+on:
+  workflow_call:
+    inputs:
+      baseline_ref:
+        description: Git ref holding the baseline reports/train_metrics.json
+        type: string
+        default: HEAD~1
+  workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: Git ref holding the baseline reports/train_metrics.json
+        type: string
+        default: HEAD
+      accept_regression:
+        description: Do not fail when the model is worse (use after a deliberate data/model change)
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 3 1 * *"   # 1st of each month, 03:17 UTC
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  pipeline:
+    name: Train, track, gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the regression gate reads reports/train_metrics.json from another ref
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.6"
+          enable-cache: true
+      - run: uv sync
+      - name: Reproduce the pipeline (data is downloaded and checksummed by the ingest stage)
+        run: uv run dvc repro --force
+      - name: Regression gate
+        id: gate
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_regression }}
+        env:
+          BASELINE_REF: ${{ inputs.baseline_ref || 'HEAD' }}   # via env: never interpolated into the script
+        run: uv run python tools/check_regression.py --baseline-ref "$BASELINE_REF" | tee gate.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Training run"
+            echo '```json'
+            cat reports/train_metrics.json
+            echo '```'
+            echo "**Gate:** $(cat gate.txt 2>/dev/null || echo 'not run')"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mlflow-run
+          path: |
+            mlflow.db
+            reports/
+            data/raw/*.manifest.json
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-artifacts   # exactly what gets baked into the images
+          path: |
+            models/model.joblib
+            models/route_distances.json
+            monitoring/reference.parquet
+          retention-days: 7

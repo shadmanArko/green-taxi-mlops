@@ -138,6 +138,23 @@ def analyse(
     return DriftSummary("ok", now, len(ref), len(cur), share >= DRIFT_SHARE, share, columns)
 
 
+def trim_log(log: Path, keep: int) -> int:
+    """Keep only the newest `keep` lines so the request log cannot grow without bound.
+
+    Replaced atomically; the API opens the file per write, so it never holds a stale handle.
+    Returns the number of lines dropped.
+    """
+    if not log.exists():
+        return 0
+    lines = log.read_text().splitlines()
+    if len(lines) <= keep:
+        return 0
+    tmp = log.with_suffix(".trim")
+    tmp.write_text("\n".join(lines[-keep:]) + "\n")
+    tmp.replace(log)
+    return len(lines) - keep
+
+
 @click.group()
 def cli() -> None:
     """Drift monitoring."""
@@ -154,10 +171,14 @@ def reference_cmd(year: int, month: int) -> None:
 @cli.command("run")
 @click.option("--current", type=click.Path(path_type=Path), default=REQUEST_LOG, show_default=True)
 @click.option("--last-n", type=int, default=None, help="only the most recent N requests")
-def run_cmd(current: Path, last_n: int | None) -> None:
+@click.option("--trim-to", type=int, default=20_000, show_default=True, help="cap the request log")
+def run_cmd(current: Path, last_n: int | None, trim_to: int) -> None:
     summary = analyse(pd.read_parquet(REFERENCE_PATH), load_current(current, last_n))
     SUMMARY_PATH.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY_PATH.write_text(summary.to_json())
+    dropped = trim_log(current, trim_to)
+    if dropped:
+        click.echo(f"trimmed {dropped} old requests from {current}")
     click.echo(
         f"{summary.status}: rows={summary.current_rows} drift_share={summary.drift_share:.2f} "
         f"detected={summary.drift_detected}"

@@ -31,6 +31,13 @@ repos:
     hooks:
       - id: gitleaks
 
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.15.1
+    hooks:
+      - id: hadolint-docker
+        # The upstream entry has no tag (= floating :latest). Pin it; bump together with rev.
+        entry: ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d hadolint
+
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:

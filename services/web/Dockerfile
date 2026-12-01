@@ -3,4 +3,4 @@ COPY nginx.conf /etc/nginx/nginx.conf
 COPY proxy_common.conf /etc/nginx/proxy_common.conf
 COPY site/ /usr/share/nginx/html/
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --start-interval=1s CMD ["wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"]

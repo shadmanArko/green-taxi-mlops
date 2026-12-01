@@ -87,9 +87,9 @@ functional:
   - id: FR-14
     title: "GitHub Actions retraining logged to MLflow"
     owner: CI/CD
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: partial  # workflows written; verified once the first CI/CD run is green
+    implemented_in: [.github/workflows/retrain.yml, tools/check_regression.py]
+    evidence: [tests/test_regression_gate.py::test_real_regression_fails_with_a_readable_message]
   - id: FR-15
     title: "Drift-triggered retrain and shifted-batch demo (bonus)"
     owner: MLOps
@@ -114,15 +114,15 @@ non_functional:
   - id: NFR-02
     title: "Ruff, mypy strict, pytest coverage >= 85%, pre-commit, Conventional Commits"
     owner: Quality
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [.pre-commit-config.yaml, .github/workflows/ci.yml]
+    evidence: [pre-commit run --all-files; CI hooks and check jobs]
   - id: NFR-03
     title: "Security: gitleaks, image scan, pinned actions, non-root containers, no default credentials in deployment"
     owner: Security
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: partial  # workflows written; verified once the first CI/CD run is green
+    implemented_in: [.github/workflows/ci.yml, infra/server/compose.yaml, infra/gateway/compose.yaml]
+    evidence: [grype scan + gitleaks in CI; compose hardening]
   - id: NFR-04
     title: "API p95 latency < 100 ms for a single prediction"
     owner: API
@@ -138,9 +138,9 @@ non_functional:
   - id: NFR-06
     title: "CD publishes amd64 images with SBOM and provenance to GHCR from green main"
     owner: CI/CD
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: partial  # workflows written; verified once the first CI/CD run is green
+    implemented_in: [.github/workflows/cd.yml]
+    evidence: [CD run summary lists digests]
   - id: NFR-07
     title: "Ports bound to 127.0.0.1; public access by tunnel only; admin tools private"
     owner: DevOps
@@ -150,6 +150,6 @@ non_functional:
   - id: NFR-08
     title: "Docs: architecture, ADRs, model card, runbook, CI-checked requirements register"
     owner: Docs
-    status: planned
-    implemented_in: []
-    evidence: []
+    status: done
+    implemented_in: [docs/]
+    evidence: [tests/test_requirements.py::test_implemented_paths_exist]

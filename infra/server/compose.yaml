@@ -1,0 +1,52 @@
+# Production (home lab) serving stack, scale-to-zero. Deployed by infra/server/deploy.sh:
+#   IMAGE_TAG=<commit sha> infra/server/deploy.sh
+# Images are pulled from GHCR by commit SHA (built and scanned in CI); nothing is built here.
+# Containers are created, verified once, then STOPPED: the gateway's Sablier starts them on
+# the first visit and stops them after the idle period. No published ports: reachable only
+# through the gateway on the shared network.
+
+name: green-taxi
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"            # Sablier owns start/stop; a restart policy would fight it
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+  labels:
+    sablier.enable: "true"
+    sablier.group: green-taxi-serving
+
+services:
+  api:
+    <<: *hardening
+    image: ghcr.io/shadmanarko/green-taxi-api:${IMAGE_TAG:?commit SHA of the CI-tested image}
+    environment:
+      PREDICTION_LOG: /data/requests.jsonl
+      DRIFT_SUMMARY: /data/drift_summary.json
+      DRIFT_REPORT: /data/drift_report.html
+    volumes:
+      # Request log + drift output; owned by uid 10001 (the scheduled drift job writes here too).
+      - ${DATA_DIR:?host directory for request logs, owned by 10001}:/data
+    tmpfs: ["/tmp:size=64m"]
+    pids_limit: 200
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [serving]
+
+  web:
+    <<: *hardening
+    image: ghcr.io/shadmanarko/green-taxi-web:${IMAGE_TAG:?commit SHA of the CI-tested image}
+    depends_on: [api]
+    tmpfs: ["/tmp:size=32m"]
+    pids_limit: 100
+    mem_limit: 128m
+    cpus: 0.5
+    networks: [serving]
+
+networks:
+  serving:
+    external: true
+    name: green-taxi-serving

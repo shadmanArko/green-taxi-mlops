@@ -1,0 +1,42 @@
+# Always-on front door with scale-to-zero (ADR-0010). Requests wake the "green-taxi-serving"
+# group (web + api) through Sablier; after SABLIER_SESSION_DURATION without traffic
+# Sablier stops them again. This gateway belongs to this project only.
+{
+	admin off
+	auto_https off # TLS is terminated by Tailscale Funnel in front of this
+	order sablier before reverse_proxy
+}
+
+:8095 {
+	# Liveness of the gateway itself: never wakes anything.
+	handle /gateway-health {
+		respond "ok" 200
+	}
+
+	# API calls wait (up to 90 s) while the group starts, then pass through unchanged.
+	@api path /api/*
+	route @api {
+		sablier http://sablier:10000 {
+			group green-taxi-serving
+			session_duration {$SABLIER_SESSION_DURATION:15m}
+			blocking {
+				timeout 90s
+			}
+		}
+		reverse_proxy web:8080
+	}
+
+	# Browsers get a "waking up" page that refreshes itself until the site is ready.
+	route {
+		sablier http://sablier:10000 {
+			group green-taxi-serving
+			session_duration {$SABLIER_SESSION_DURATION:15m}
+			dynamic {
+				display_name "Green Taxi Trip Time (waking up, a few seconds)"
+				theme ghost
+				refresh_frequency 2s
+			}
+		}
+		reverse_proxy web:8080
+	}
+}

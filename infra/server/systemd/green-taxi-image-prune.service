@@ -1,0 +1,12 @@
+[Unit]
+Description=Green taxi MLOps: prune old green-taxi-* images (keeps images in use + the previous release)
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/apps/green-taxi/infra/server/prune-images.sh
+Environment=KEEP=2
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

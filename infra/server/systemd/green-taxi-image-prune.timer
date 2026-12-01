@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly prune of old green-taxi images (Sunday 05:30 UTC)
+
+[Timer]
+OnCalendar=Sun *-*-* 05:30:00 UTC
+Persistent=true
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

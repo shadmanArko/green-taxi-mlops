@@ -42,3 +42,12 @@ def test_load_current_reads_api_log(tmp_path: Path) -> None:
     assert list(df.columns) == ["PULocationID", "DOLocationID", "trip_distance", "prediction"]
     assert df["PULocationID"].iloc[0] == "1"
     assert drift.load_current(tmp_path / "missing.jsonl").empty
+
+
+def test_trim_log_keeps_newest_lines(tmp_path: Path) -> None:
+    log = tmp_path / "r.jsonl"
+    log.write_text("\n".join(str(i) for i in range(10)) + "\n")
+    assert drift.trim_log(log, 4) == 6
+    assert log.read_text().split() == ["6", "7", "8", "9"]
+    assert drift.trim_log(log, 4) == 0  # already small enough
+    assert drift.trim_log(tmp_path / "missing", 4) == 0

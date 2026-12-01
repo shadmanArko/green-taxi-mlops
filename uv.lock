@@ -2469,23 +2469,16 @@ wheels = [
 name = "mle-mlops-project"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "monitor", "train"]
 dependencies = [
     { name = "click" },
-    { name = "dvc" },
-    { name = "evidently" },
     { name = "fastapi" },
     { name = "joblib" },
     { name = "lightgbm" },
-    { name = "matplotlib" },
-    { name = "mlflow" },
     { name = "pandas" },
     { name = "prometheus-client" },
-    { name = "pyarrow" },
     { name = "pydantic" },
-    { name = "python-dotenv" },
-    { name = "requests" },
     { name = "scikit-learn" },
-    { name = "skops" },
     { name = "uvicorn" },
 ]
 
@@ -2504,25 +2497,30 @@ dev = [
     { name = "ruff" },
     { name = "types-pyyaml" },
 ]
+monitor = [
+    { name = "evidently" },
+    { name = "pyarrow" },
+]
+train = [
+    { name = "dvc" },
+    { name = "matplotlib" },
+    { name = "mlflow" },
+    { name = "pyarrow" },
+    { name = "python-dotenv" },
+    { name = "requests" },
+    { name = "skops" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.3.0" },
-    { name = "dvc", specifier = ">=3.67.1" },
-    { name = "evidently", specifier = ">=0.7.23" },
     { name = "fastapi", specifier = ">=0.136.1" },
     { name = "joblib", specifier = ">=1.5.2" },
     { name = "lightgbm", specifier = ">=4.7.0" },
-    { name = "matplotlib", specifier = ">=3.11.2" },
-    { name = "mlflow", specifier = ">=3.17.2" },
     { name = "pandas", specifier = ">=3.0.6,<3.1" },
     { name = "prometheus-client", specifier = ">=0.23.1" },
-    { name = "pyarrow", specifier = ">=25.0.1" },
     { name = "pydantic", specifier = ">=2.11.4" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "requests", specifier = ">=2.32.5" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
-    { name = "skops", specifier = ">=0.16.0" },
     { name = "uvicorn", specifier = ">=0.38.0" },
 ]
 
@@ -2540,6 +2538,19 @@ dev = [
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261122" },
+]
+monitor = [
+    { name = "evidently", specifier = ">=0.7.23" },
+    { name = "pyarrow", specifier = ">=25.0.1" },
+]
+train = [
+    { name = "dvc", specifier = ">=3.67.1" },
+    { name = "matplotlib", specifier = ">=3.11.2" },
+    { name = "mlflow", specifier = ">=3.17.2" },
+    { name = "pyarrow", specifier = ">=25.0.1" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "requests", specifier = ">=2.32.5" },
+    { name = "skops", specifier = ">=0.16.0" },
 ]
 
 [[package]]

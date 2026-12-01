@@ -7,7 +7,6 @@ from pathlib import Path
 
 import click
 import pandas as pd
-import pyarrow.parquet as pq
 
 from greentaxi import config
 
@@ -26,6 +25,8 @@ def sha256_of(path: Path) -> str:
 
 def verify(path: Path) -> int:
     """Check required columns and types; return the row count."""
+    import pyarrow.parquet as pq
+
     meta = pq.ParquetFile(path)
     schema = meta.schema_arrow
     missing = [c for c in config.REQUIRED_RAW_COLUMNS if c not in schema.names]

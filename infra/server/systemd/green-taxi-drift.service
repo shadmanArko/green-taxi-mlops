@@ -1,0 +1,10 @@
+[Unit]
+Description=Green taxi MLOps: Evidently drift job over the API request log
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/apps/green-taxi/infra/server/run-drift.sh
+Nice=10
+TimeoutStartSec=15min
