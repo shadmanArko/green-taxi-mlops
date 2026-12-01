@@ -15,7 +15,7 @@ visitor ──https──> Tailscale Funnel :10000 ──> 127.0.0.1:8095  Caddy
 3. On the server (one command, safe to repeat; rollback = previous SHA):
 
    ```bash
-   cd ~/apps/green-taxi && git pull --ff-only
+   cd /srv/apps/green-taxi && git pull --ff-only
    IMAGE_TAG=<commit-sha> infra/server/deploy.sh
    ```
 
@@ -24,15 +24,15 @@ visitor ──https──> Tailscale Funnel :10000 ──> 127.0.0.1:8095  Caddy
 ## One-time server setup
 
 ```bash
-git clone https://github.com/<owner>/<repo>.git ~/apps/green-taxi
+git clone https://github.com/<owner>/<repo>.git /srv/apps/green-taxi
 mkdir -p /srv/data/green-taxi/data                 # request log + drift output (deploy.sh fixes ownership)
-# Public link (needs the operator's OK: it exposes the site to the internet):
-tailscale funnel --bg --https=10000 http://127.0.0.1:8095
+# Public link (needs the operator's OK and sudo: it exposes the site to the internet):
+sudo tailscale funnel --bg --https=10000 http://127.0.0.1:8095
 # Scheduled drift job and weekly image clean-up (user units, no root needed):
-mkdir -p ~/.config/systemd/user && cp ~/apps/green-taxi/infra/server/systemd/* ~/.config/systemd/user/
+mkdir -p ~/.config/systemd/user && cp /srv/apps/green-taxi/infra/server/systemd/* ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now green-taxi-drift.timer green-taxi-image-prune.timer
-loginctl enable-linger "$USER"                     # keep user timers running when logged out
+sudo loginctl enable-linger "$USER"                # keep user timers running when logged out
 ```
 
 The packages must be public (or the server logged in to GHCR): GitHub -> Packages -> each `green-taxi-*` package -> Package settings.
@@ -46,7 +46,7 @@ The packages must be public (or the server logged in to GHCR): GitHub -> Package
 | Sleep it now | `docker compose -f infra/server/compose.yaml stop` |
 | Run drift now | `infra/server/run-drift.sh` |
 | Stay awake longer | `SABLIER_SESSION_DURATION=1h docker compose -f infra/gateway/compose.yaml up -d` |
-| Take the link down | `tailscale funnel --https=10000 off` |
+| Take the link down | `sudo tailscale funnel --https=10000 off` |
 | Roll back | `IMAGE_TAG=<previous sha> infra/server/deploy.sh` |
 
 ## Container rules

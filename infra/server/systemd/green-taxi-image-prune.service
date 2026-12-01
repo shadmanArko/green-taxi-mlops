@@ -5,7 +5,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=%h/apps/green-taxi/infra/server/prune-images.sh
+ExecStart=/srv/apps/green-taxi/infra/server/prune-images.sh
 Environment=KEEP=2
 Nice=10
 IOSchedulingClass=idle
