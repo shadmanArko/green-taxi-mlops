@@ -17,7 +17,7 @@ import click
 import joblib
 import pandas as pd
 
-from greentaxi import config, preprocess
+from greentaxi import config, preprocess, routes
 from greentaxi.ingest import load_raw
 
 with warnings.catch_warnings():
@@ -56,7 +56,9 @@ class DriftSummary:
 def build_reference(model_path: Path, data_path: Path, out: Path = REFERENCE_PATH) -> int:
     """Score the training split with the packaged model and store features + prediction."""
     model = joblib.load(model_path)
-    train_df, _ = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
+    raw_train, raw_test = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
+    # Reference inputs are what the API sees: route distances (out-of-fold for training rows).
+    train_df, _, _ = routes.serving_features(raw_train, raw_test)
     sample = train_df.sample(min(REFERENCE_ROWS, len(train_df)), random_state=config.SEED)
     frame = sample[config.FEATURES].copy()
     frame[PREDICTION] = model.predict(preprocess.to_records(sample))

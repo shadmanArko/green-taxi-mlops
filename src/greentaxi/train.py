@@ -7,13 +7,11 @@ from pathlib import Path
 import click
 import joblib
 import mlflow
-import numpy as np
-import pandas as pd
 from dotenv import load_dotenv
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
-from greentaxi import config, models, preprocess
+from greentaxi import config, models, preprocess, routes
 from greentaxi.ingest import load_raw, sha256_of
+from greentaxi.metrics import evaluate
 
 # Types our own models contain; skops refuses to load anything outside this allow-list.
 TRUSTED_TYPES = [
@@ -21,14 +19,6 @@ TRUSTED_TYPES = [
     "lightgbm.basic.Booster",
     "lightgbm.sklearn.LGBMRegressor",
 ]
-
-
-def evaluate(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
-    return {
-        "rmse": float(root_mean_squared_error(y_true, y_pred)),
-        "mae": float(mean_absolute_error(y_true, y_pred)),
-        "r2": float(r2_score(y_true, y_pred)),
-    }
 
 
 def run(
@@ -43,9 +33,12 @@ def run(
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
     mlflow.set_experiment(config.EXPERIMENT)
 
-    df = preprocess.clean(load_raw(data_path))
-    train_df, test_df = preprocess.temporal_split(df)
+    raw_train, raw_test = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
+    # The model is trained and scored on what the API will feed it: route distances, not the
+    # taximeter distance (see routes.serving_features and ADR-0008/0009).
+    train_df, test_df, route_table = routes.serving_features(raw_train, raw_test)
     x_train, x_test = preprocess.to_records(train_df), preprocess.to_records(test_df)
+    x_test_metered = preprocess.to_records(raw_test)
     data_hash = sha256_of(data_path)
 
     results: dict[str, dict[str, float]] = {}
@@ -62,6 +55,7 @@ def run(
                     "month": month,
                     "data_sha256": data_hash,
                     "split": "temporal",
+                    "distance_input": "route_out_of_fold",
                     "features": ",".join(config.FEATURES),
                     "target": config.TARGET,
                 }
@@ -71,7 +65,9 @@ def run(
             )
             pipeline.fit(x_train, train_df[config.TARGET])
             metrics = evaluate(test_df[config.TARGET], pipeline.predict(x_test))
+            metered = evaluate(raw_test[config.TARGET], pipeline.predict(x_test_metered))
             mlflow.log_metrics(metrics)
+            mlflow.log_metrics({f"{k}_metered_input": v for k, v in metered.items()})
             info = mlflow.sklearn.log_model(
                 pipeline,
                 name="model",
@@ -93,6 +89,7 @@ def run(
     models_dir.mkdir(parents=True, exist_ok=True)
     reports_dir.mkdir(parents=True, exist_ok=True)
     joblib.dump(fitted[best], models_dir / "model.joblib")
+    (models_dir / "route_distances.json").write_text(route_table.to_json())
     (models_dir / "model_metadata.json").write_text(
         json.dumps(
             {

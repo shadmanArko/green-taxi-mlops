@@ -3,7 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   // Mean absolute error (minutes) on held-out January trips: reports/route_eval.json
-  const MAE = { auto: 3.6, manual: 2.9 };
+  const MAE = { auto: 3.6, manual: 3.2 };
   let zones = [];
   const byLabel = new Map();
   const byId = new Map();

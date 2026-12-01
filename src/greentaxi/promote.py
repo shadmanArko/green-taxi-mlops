@@ -18,9 +18,9 @@ from mlflow.exceptions import MlflowException
 from mlflow.sklearn import load_model as _mlflow_load_model
 from sklearn.pipeline import Pipeline
 
-from greentaxi import config, preprocess
+from greentaxi import config, preprocess, routes
 from greentaxi.ingest import load_raw
-from greentaxi.train import evaluate
+from greentaxi.metrics import evaluate
 
 CHAMPION = "champion"
 PREVIOUS = "previous"
@@ -119,7 +119,9 @@ def promote(data_path: Path, metadata_path: Path, client: MlflowClient | None = 
         tags={"model": meta["model"], "data_sha256": meta["data_sha256"]},
     )
 
-    _, test_df = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
+    raw_train, raw_test = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
+    # Compare both models on what the API feeds them (route distances).
+    _, test_df, _ = routes.serving_features(raw_train, raw_test)
     challenger = load_model(meta["model_uri"])
     challenger_metrics = evaluate(
         test_df[config.TARGET], challenger.predict(preprocess.to_records(test_df))

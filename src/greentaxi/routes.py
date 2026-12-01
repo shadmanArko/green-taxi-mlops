@@ -22,13 +22,16 @@ from typing import Any, Literal
 
 import click
 import joblib
+import numpy as np
 import pandas as pd
+from sklearn.model_selection import KFold
 
 from greentaxi import config, preprocess
 from greentaxi.ingest import load_raw
-from greentaxi.train import evaluate
+from greentaxi.metrics import evaluate
 
 MIN_TRIPS = 5
+FOLDS = 5
 MIN_MILES = 0.3  # a trip between two points in the same zone is still not zero miles
 ROUTES_PATH = Path(os.getenv("ROUTES_PATH", str(config.MODELS_DIR / "route_distances.json")))
 EVAL_PATH = config.REPORTS_DIR / "route_eval.json"
@@ -119,44 +122,65 @@ class RouteDistances:
         )
 
 
-def evaluate_with_routes(
-    model_path: Path, data_path: Path
-) -> tuple[RouteDistances, dict[str, dict[str, float]]]:
-    """Table from the train split; score the model on the test split with true vs route distance."""
-    train_df, test_df = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
-    table = RouteDistances.build(train_df)
-    model = joblib.load(model_path)
-
-    with_route = test_df.copy()
-    with_route["trip_distance"] = [
+def table_distances(table: RouteDistances, frame: pd.DataFrame) -> list[float]:
+    return [
         table.estimate(int(a), int(b)).miles
-        for a, b in zip(test_df["PULocationID"], test_df["DOLocationID"], strict=True)
+        for a, b in zip(frame["PULocationID"], frame["DOLocationID"], strict=True)
     ]
+
+
+def oof_route_distances(train_df: pd.DataFrame, folds: int = FOLDS) -> np.ndarray:
+    """Route distance for every training row from a table that never saw that row.
+
+    A row's own metered distance would otherwise sit inside its pair median (obviously so for
+    pairs with ~5 trips), teaching the model a precision it will not have at serving time.
+    """
+    out = np.zeros(len(train_df))
+    for fit_idx, hold_idx in KFold(folds, shuffle=True, random_state=config.SEED).split(train_df):
+        table = RouteDistances.build(train_df.iloc[fit_idx])
+        out[hold_idx] = table_distances(table, train_df.iloc[hold_idx])
+    return out
+
+
+def serving_features(
+    train_df: pd.DataFrame, test_df: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame, RouteDistances]:
+    """Features exactly as the API will see them: `trip_distance` is the route distance.
+
+    Train rows get out-of-fold route distances; test rows get the table built on the whole
+    train split (that table is also what gets served).
+    """
+    table = RouteDistances.build(train_df)
+    train_route = train_df.assign(trip_distance=oof_route_distances(train_df))
+    test_route = test_df.assign(trip_distance=table_distances(table, test_df))
+    return train_route, test_route, table
+
+
+def evaluate_with_routes(model_path: Path, data_path: Path) -> dict[str, dict[str, float]]:
+    """Score the served model with route distances (as users get) and with true metered ones."""
+    raw_train, raw_test = preprocess.temporal_split(preprocess.clean(load_raw(data_path)))
+    _, test_route, table = serving_features(raw_train, raw_test)
+    model = joblib.load(model_path)
+    y = raw_test[config.TARGET]
+    results = {
+        "route_distance": evaluate(y, model.predict(preprocess.to_records(test_route))),
+        "true_metered_distance": evaluate(y, model.predict(preprocess.to_records(raw_test))),
+    }
     observed = [
         table.estimate(int(a), int(b)).source == "observed"
-        for a, b in zip(test_df["PULocationID"], test_df["DOLocationID"], strict=True)
+        for a, b in zip(raw_test["PULocationID"], raw_test["DOLocationID"], strict=True)
     ]
-    y = test_df[config.TARGET]
-    results = {
-        "true_metered_distance": evaluate(y, model.predict(preprocess.to_records(test_df))),
-        "route_distance": evaluate(y, model.predict(preprocess.to_records(with_route))),
-    }
     results["route_distance"]["observed_pair_share"] = float(sum(observed) / len(observed))
-    return table, results
+    return results
 
 
 @click.command()
 @click.option("--year", type=int, default=2024)
 @click.option("--month", type=click.IntRange(1, 12), default=1)
 def main(year: int, month: int) -> None:
-    table, results = evaluate_with_routes(
-        config.MODELS_DIR / "model.joblib", config.raw_path(year, month)
-    )
-    ROUTES_PATH.parent.mkdir(parents=True, exist_ok=True)
-    ROUTES_PATH.write_text(table.to_json())
+    results = evaluate_with_routes(config.MODELS_DIR / "model.joblib", config.raw_path(year, month))
     EVAL_PATH.parent.mkdir(parents=True, exist_ok=True)
     EVAL_PATH.write_text(json.dumps(results, indent=2) + "\n")
-    click.echo(f"{len(table.pairs)} observed routes, circuity factor {table.factor}")
     for name, m in results.items():
         click.echo(f"{name:24s} " + " ".join(f"{k}={v:.3f}" for k, v in m.items()))
 

@@ -102,7 +102,7 @@ functional:
     owner: API
     status: done
     implemented_in: [src/greentaxi/routes.py, src/greentaxi/api.py, src/greentaxi/zone_centroids.json, services/web/site/app.js]
-    evidence: [tests/test_routes.py::test_predict_route_uses_derived_distance_and_logs_it, tests/test_routes.py::test_observed_pair_uses_median_road_distance, reports/route_eval.json]
+    evidence: [tests/test_routes.py::test_predict_route_uses_derived_distance_and_logs_it, tests/test_routes.py::test_out_of_fold_distances_never_use_the_rows_own_value, tests/test_routes.py::test_serving_features_replace_the_metered_distance, reports/route_eval.json]
 
 non_functional:
   - id: NFR-01

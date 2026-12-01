@@ -18,10 +18,14 @@ stages:
       - src/greentaxi/train.py
       - src/greentaxi/preprocess.py
       - src/greentaxi/models.py
+      - src/greentaxi/routes.py
+      - src/greentaxi/metrics.py
+      - src/greentaxi/zone_centroids.json
       - src/greentaxi/config.py
     outs:
       - models/model.joblib
       - models/model_metadata.json
+      - models/route_distances.json
     metrics:
       - reports/train_metrics.json:
           cache: false
@@ -32,18 +36,17 @@ stages:
       - models/model.joblib
       - data/raw/green_tripdata_2024-01.parquet
       - src/greentaxi/drift.py
+      - src/greentaxi/routes.py
     outs:
       - monitoring/reference.parquet
 
-  routes:
+  route_eval:
     cmd: uv run python -m greentaxi.routes --year 2024 --month 1
     deps:
       - models/model.joblib
       - data/raw/green_tripdata_2024-01.parquet
       - src/greentaxi/routes.py
       - src/greentaxi/zone_centroids.json
-    outs:
-      - models/route_distances.json
     metrics:
       - reports/route_eval.json:
           cache: false

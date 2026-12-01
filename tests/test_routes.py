@@ -115,3 +115,30 @@ def test_route_endpoints_503_without_a_table() -> None:
             ).status_code
             == 200
         )
+
+
+def test_out_of_fold_distances_never_use_the_rows_own_value() -> None:
+    # 10 trips on one pair: nine ~5 mi and one 50 mi outlier. In-sample the median hides it; for the
+    # outlier row the OOF table must have been built without it, so its distance stays ~5.
+    df = trips("7", "9", [5.0, 5.1, 4.9, 5.0, 5.2, 4.8, 5.0, 5.1, 4.9, 50.0])
+    oof = routes.oof_route_distances(df, folds=5)
+    assert oof[-1] == pytest.approx(5.0, abs=0.3)
+    assert all(abs(d - 5.0) < 0.5 for d in oof)
+
+
+def test_serving_features_replace_the_metered_distance() -> None:
+    from greentaxi import preprocess
+    from tests.test_pipeline import synthetic
+
+    raw_train, raw_test = preprocess.temporal_split(preprocess.clean(synthetic(1500, 3)))
+    train_route, test_route, table = routes.serving_features(raw_train, raw_test)
+    assert len(train_route) == len(raw_train) and len(test_route) == len(raw_test)
+    assert not (train_route["trip_distance"].values == raw_train["trip_distance"].values).all()
+    # test rows are scored with the table exactly as the API would serve it
+    first = test_route.iloc[0]
+    assert (
+        first["trip_distance"]
+        == table.estimate(int(first["PULocationID"]), int(first["DOLocationID"])).miles
+    )
+    # the target never changes
+    assert (train_route["duration"].values == raw_train["duration"].values).all()

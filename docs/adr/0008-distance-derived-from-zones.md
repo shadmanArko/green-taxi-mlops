@@ -32,3 +32,6 @@ model with true distance (5.03). The UI states the typical error for each case (
 - Green taxis rarely serve Midtown/lower Manhattan, so routes there fall back to the map estimate; the UI says so, and the example
   presets use well-observed routes.
 - Prediction log records the distance actually used, so drift monitoring sees what the model saw.
+
+## Addendum: retrained on route distances ([ADR-0009](0009-train-on-route-distances.md))
+The mismatch above was addressed by training on route distances; the table in this ADR is the "before" picture.

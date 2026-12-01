@@ -9,18 +9,23 @@ from greentaxi import config, ingest, preprocess, train
 
 
 def synthetic(n: int = 600, seed: int = 0) -> pd.DataFrame:
+    """Distance depends on the zone pair (like real routes), plus a few out-of-range outliers."""
     rng = np.random.default_rng(seed)
     pickup = pd.Timestamp("2024-01-01") + pd.to_timedelta(
         np.sort(rng.integers(0, 28 * 1440, n)), "min"
     )
-    dist = rng.uniform(0.05, 120, n).round(2)
+    pu = rng.integers(1, 20, n).astype("int32")
+    do = rng.integers(1, 20, n).astype("int32")
+    dist = np.abs(pu - do) * 1.8 + 0.4 + rng.normal(0, 0.15, n)
+    outlier = rng.random(n) < 0.04
+    dist = np.where(outlier, rng.choice([0.05, 120.0], n), dist).clip(min=0.05).round(2)
     minutes = np.clip(dist * 4 + rng.normal(5, 2, n), 0.2, 90)
     return pd.DataFrame(
         {
             config.PICKUP_TS: pickup,
             config.DROPOFF_TS: pickup + pd.to_timedelta(minutes, "min"),
-            "PULocationID": rng.integers(1, 20, n).astype("int32"),
-            "DOLocationID": rng.integers(1, 20, n).astype("int32"),
+            "PULocationID": pu,
+            "DOLocationID": do,
             "trip_distance": dist,
         }
     )
