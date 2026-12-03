@@ -136,7 +136,7 @@ jobs:
           test "$(docker inspect -f '{{.Config.User}}' green-taxi-api:ci)" = "10001:10001"
           docker run --rm green-taxi-monitor:ci python -c "import greentaxi.drift, evidently; print('monitor image ok')"
       - name: Vulnerability scan, api (fail on fixable high/critical)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: green-taxi-api:ci
           severity-cutoff: high
@@ -144,7 +144,7 @@ jobs:
           fail-build: true
           output-format: table
       - name: Vulnerability scan, web (fail on fixable high/critical)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: green-taxi-web:ci
           severity-cutoff: high
