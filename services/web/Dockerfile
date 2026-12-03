@@ -1,4 +1,4 @@
-FROM nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 # CI passes today's date: a changed build arg forces this layer to rebuild, so cached images
 # still pick up OS security fixes published since the last build (at least daily).
 ARG SECURITY_REFRESH=manual
