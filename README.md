@@ -130,7 +130,7 @@ dvc.yaml            ingest -> train -> reference, route_eval
 
 - **Time:** the model knows hour and weekday (learned from about 3.5 weeks), not traffic, weather, events or holidays; one month of data.
 - **Coverage:** Green taxis rarely serve Midtown, so routes there use a map-based distance and are about twice as inaccurate ([model card](docs/model-card.md)).
-- **Monitoring:** drift needs 500 logged requests and refreshes every 6 hours; true durations are unknown at serving time, so live accuracy is not measured.
+- **Monitoring:** drift needs 500 logged requests and refreshes every 6 hours on the server (every 5 minutes locally); each completed run is appended to `drift_history.jsonl` and charted under "Drift over time". To demo it on the server, replay traffic through the public site (`make traffic TRAFFIC_URL=https://<host>/api TRAFFIC_RATE=4`, then `make traffic-shifted ...`) and run `infra/server/run-drift.sh` once after each batch instead of waiting for the timer; true durations are unknown at serving time, so live accuracy is not measured.
 - **Delivery:** production serves the model baked into the image (the MLflow registry gate runs locally and in CI), and drift-triggered retraining is not implemented.
 - **Public rate limit:** verified for tailnet visitors; for anonymous public visitors it relies on Funnel's documented client-address header ([deployment](docs/deployment.md)).
 

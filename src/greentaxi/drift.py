@@ -29,6 +29,10 @@ REFERENCE_PATH = Path(os.getenv("REFERENCE_PATH", "monitoring/reference.parquet"
 REQUEST_LOG = Path(os.getenv("PREDICTION_LOG", "monitoring/requests.jsonl"))
 SUMMARY_PATH = Path(os.getenv("DRIFT_SUMMARY", "monitoring/drift_summary.json"))
 REPORT_PATH = Path(os.getenv("DRIFT_REPORT", "monitoring/drift_report.html"))
+# One line per completed run, so the Model-health page can show drift over time (the summary above
+# only ever holds the latest run).
+HISTORY_PATH = Path(os.getenv("DRIFT_HISTORY", str(SUMMARY_PATH.with_name("drift_history.jsonl"))))
+HISTORY_KEEP = 1_000
 
 PREDICTION = "prediction"
 # "When" columns are scored and shown but do not count towards dataset drift: visitors choose the
@@ -150,6 +154,26 @@ def analyse(
     return DriftSummary("ok", now, len(ref), len(cur), share >= DRIFT_SHARE, share, columns)
 
 
+def append_history(
+    summary: DriftSummary, path: Path = HISTORY_PATH, keep: int = HISTORY_KEEP
+) -> bool:
+    """Record a completed run (one compact JSON line). Runs without enough data are skipped."""
+    if summary.status != "ok":
+        return False
+    record = {
+        "generated_at": summary.generated_at,
+        "current_rows": summary.current_rows,
+        "drift_detected": summary.drift_detected,
+        "drift_share": round(summary.drift_share, 4),
+        "scores": {name: round(c["score"], 4) for name, c in summary.columns.items()},
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as fh:
+        fh.write(json.dumps(record) + "\n")
+    trim_log(path, keep)
+    return True
+
+
 def trim_log(log: Path, keep: int) -> int:
     """Keep only the newest `keep` lines so the request log cannot grow without bound.
 
@@ -188,6 +212,7 @@ def run_cmd(current: Path, last_n: int | None, trim_to: int) -> None:
     summary = analyse(pd.read_parquet(REFERENCE_PATH), load_current(current, last_n))
     SUMMARY_PATH.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY_PATH.write_text(summary.to_json())
+    append_history(summary)
     dropped = trim_log(current, trim_to)
     if dropped:
         click.echo(f"trimmed {dropped} old requests from {current}")

@@ -1,5 +1,6 @@
 """Replay realistic or deliberately shifted routes against the API to populate monitoring."""
 
+import time
 from pathlib import Path
 
 import click
@@ -28,14 +29,26 @@ def sample_trips(data_path: Path, kind: str, n: int, seed: int = config.SEED) ->
     return trips.reset_index(drop=True)
 
 
-def send(trips: pd.DataFrame, url: str) -> int:
-    """One /predict/route call per trip, the way the web UI does it."""
+def send(trips: pd.DataFrame, url: str, rate: float = 0.0, retries: int = 5) -> int:
+    """One /predict/route call per trip, the way the web UI does it.
+
+    `rate` caps requests per second (0 = as fast as possible). The public site rate-limits
+    predictions per visitor (nginx answers 429), so a 429 is waited out and retried, not fatal.
+    """
+    gap = 1.0 / rate if rate > 0 else 0.0
     sent = 0
     with requests.Session() as session:
         for row in trips.to_dict(orient="records"):
-            resp = session.post(f"{url}/predict/route", json=row, timeout=30)
+            for attempt in range(retries + 1):
+                started = time.monotonic()
+                resp = session.post(f"{url}/predict/route", json=row, timeout=30)
+                if resp.status_code != 429 or attempt == retries:
+                    break
+                time.sleep(float(resp.headers.get("Retry-After", 2**attempt)))
             resp.raise_for_status()
             sent += 1
+            if gap:
+                time.sleep(max(0.0, gap - (time.monotonic() - started)))
     return sent
 
 
@@ -44,9 +57,16 @@ def send(trips: pd.DataFrame, url: str) -> int:
 @click.option("-n", "--count", type=int, default=500, show_default=True)
 @click.option("--url", default="http://127.0.0.1:8000", show_default=True)
 @click.option("--month", type=click.IntRange(1, 12), default=1)
-def main(kind: str, count: int, url: str, month: int) -> None:
+@click.option(
+    "--rate",
+    type=float,
+    default=0.0,
+    show_default=True,
+    help="max requests per second (0 = unlimited); use ~4 against the public site",
+)
+def main(kind: str, count: int, url: str, month: int, rate: float) -> None:
     trips = sample_trips(config.raw_path(2024, month), kind, count)
-    click.echo(f"sent {send(trips, url)} {kind} trips to {url}")
+    click.echo(f"sent {send(trips, url, rate)} {kind} trips to {url}")
 
 
 if __name__ == "__main__":

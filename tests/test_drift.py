@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import numpy as np
@@ -84,3 +85,24 @@ def test_an_empty_or_blank_request_log_means_insufficient_data_not_a_crash(tmp_p
         assert current.empty
         summary = drift.analyse(frame(3000, 1), current, tmp_path / "r.html")
         assert summary.status == "insufficient_data" and not summary.drift_detected
+
+
+def test_completed_runs_are_appended_to_history(tmp_path: Path) -> None:
+    history = tmp_path / "h.jsonl"
+    stable = drift.analyse(frame(3000, 1), frame(1000, 2), None)
+    shifted = drift.analyse(frame(3000, 1), frame(1000, 2, shift=True), None)
+    waiting = drift.analyse(frame(3000, 1), frame(50, 2), None)
+    assert drift.append_history(stable, history)
+    assert drift.append_history(shifted, history)
+    assert not drift.append_history(waiting, history)  # not enough data: nothing to plot
+    runs = [json.loads(line) for line in history.read_text().splitlines()]
+    assert [r["drift_detected"] for r in runs] == [False, True]
+    assert runs[1]["scores"]["trip_distance"] > 0.2 and runs[1]["current_rows"] == 1000
+
+
+def test_history_is_capped(tmp_path: Path) -> None:
+    history = tmp_path / "h.jsonl"
+    summary = drift.analyse(frame(3000, 1), frame(1000, 2), None)
+    for _ in range(5):
+        drift.append_history(summary, history, keep=3)
+    assert len(history.read_text().splitlines()) == 3

@@ -34,7 +34,7 @@ RUN apt-get update && apt-get upgrade -y \
     && mkdir /data && chown app:app /data
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp \
     PREDICTION_LOG=/data/requests.jsonl DRIFT_SUMMARY=/data/drift_summary.json \
-    DRIFT_REPORT=/data/drift_report.html
+    DRIFT_REPORT=/data/drift_report.html DRIFT_HISTORY=/data/drift_history.jsonl
 USER 10001:10001
 WORKDIR /app
 

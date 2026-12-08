@@ -56,11 +56,14 @@ smoke: ## Send a sample prediction to the running API
 	  -d '{"PULocationID": 43, "DOLocationID": 237, "trip_distance": 2.4}'
 
 .PHONY: traffic traffic-shifted drift
+# Public site: make traffic TRAFFIC_URL=https://<host>/api TRAFFIC_RATE=4 (stays under its rate limit)
+TRAFFIC_URL ?= http://127.0.0.1:8000
+TRAFFIC_RATE ?= 0
 traffic: ## Replay 800 realistic trips against the API
-	uv run python -m greentaxi.traffic --kind baseline -n 800
+	uv run python -m greentaxi.traffic --kind baseline -n 800 --url $(TRAFFIC_URL) --rate $(TRAFFIC_RATE)
 
 traffic-shifted: ## Replay 800 long airport trips (deliberate drift)
-	uv run python -m greentaxi.traffic --kind shifted -n 800
+	uv run python -m greentaxi.traffic --kind shifted -n 800 --url $(TRAFFIC_URL) --rate $(TRAFFIC_RATE)
 
 drift: ## Run the Evidently drift job once (local paths)
 	uv run python -m greentaxi.drift run

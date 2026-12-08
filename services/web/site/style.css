@@ -125,3 +125,10 @@ select { width: 100%; font: inherit; color: var(--ink); background: var(--bg); b
 select:focus { border-color: var(--brand); }
 #when-note { margin: 8px 0 0; }
 .fill.info { background: var(--muted); opacity: .55; }
+.history { margin-top: 14px; }
+.history svg { width: 100%; height: auto; display: block; }
+.history .grid { stroke: var(--line); stroke-width: 1; }
+.history .limit { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.history .line { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linejoin: round; }
+.history .dot { fill: var(--brand); } .history .dot.bad { fill: var(--bad); }
+.history text { fill: var(--muted); font: 500 11px system-ui, sans-serif; }

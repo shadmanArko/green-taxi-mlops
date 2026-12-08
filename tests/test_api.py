@@ -171,6 +171,17 @@ def test_drift_endpoints_404_before_first_run(tmp_path: Path) -> None:
         assert c.get("/monitoring/drift").status_code == 404
         assert c.get("/monitoring/drift/report").status_code == 404
         assert "taxi_drift" not in c.get("/metrics").text
+        assert c.get("/monitoring/drift/history").json() == []
+
+
+def test_drift_history_endpoint(tmp_path: Path) -> None:
+    history = tmp_path / "h.jsonl"
+    runs = [{"generated_at": f"2026-12-0{i}T00:00:00+00:00", "drift_share": i / 4} for i in (1, 2)]
+    history.write_text("\n".join(json.dumps(r) for r in runs) + "\nnot json\n")
+    loaded = api.LoadedModel(Fake(), "m", "1")
+    app = api.create_app(lambda: loaded, None, drift_history=history)
+    with TestClient(app) as c:
+        assert c.get("/monitoring/drift/history").json() == runs  # bad line skipped, oldest first
 
 
 def test_given_time_is_used_logged_and_echoed(tmp_path: Path) -> None:

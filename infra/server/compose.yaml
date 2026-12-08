@@ -27,6 +27,7 @@ services:
       PREDICTION_LOG: /data/requests.jsonl
       DRIFT_SUMMARY: /data/drift_summary.json
       DRIFT_REPORT: /data/drift_report.html
+      DRIFT_HISTORY: /data/drift_history.jsonl
     volumes:
       # Request log + drift output; owned by uid 10001 (the scheduled drift job writes here too).
       - ${DATA_DIR:?host directory for request logs, owned by 10001}:/data

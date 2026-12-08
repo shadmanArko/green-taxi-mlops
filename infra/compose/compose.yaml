@@ -14,6 +14,7 @@ x-app-env: &app-env
   PREDICTION_LOG: /data/requests.jsonl
   DRIFT_SUMMARY: /data/drift_summary.json
   DRIFT_REPORT: /data/drift_report.html
+  DRIFT_HISTORY: /data/drift_history.jsonl
   REFERENCE_PATH: /reference/reference.parquet
   ROUTES_PATH: /models/route_distances.json
   # Unset => serve the packaged artifact mounted below. Set to an MLflow server to serve @champion.

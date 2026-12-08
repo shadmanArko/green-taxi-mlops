@@ -150,7 +150,12 @@
       <div class="card">
         <h2>Drift by feature</h2>
         <p class="muted small">Bar = drift score, marker = alert threshold (PSI 0.2 for numbers, Jensen-Shannon 0.15 for zones). Pickup hour and weekday are shown for information: visitors choose them, so they do not count towards the verdict.</p>
-        <div id="d-bars" class="bars"><p class="muted">No drift run yet. It runs every 5 minutes once 500 requests have been served.</p></div>
+        <div id="d-bars" class="bars"><p class="muted">No drift run yet. The drift job needs at least 500 served requests; it runs every 5 minutes locally and every 6 hours on the server.</p></div>
+      </div>
+      <div class="card">
+        <h2>Drift over time</h2>
+        <p class="muted small">Share of drifted columns in each completed drift run. Above the dashed line (50%) the run counts as drift.</p>
+        <div id="d-history" class="history"><p class="muted">History appears after the first completed drift run.</p></div>
       </div>
       <div class="card">
         <div class="rowhead"><h2>Evidently report</h2><a id="report-link" class="link" href="api/monitoring/drift/report" target="_blank" rel="noopener">Open full report</a></div>

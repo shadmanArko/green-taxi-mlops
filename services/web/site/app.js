@@ -367,7 +367,42 @@
     }
   }
 
+  function renderHistory(runs) {
+    const box = $("d-history");
+    if (!runs.length) return;
+    const W = 720, H = 200, L = 40, R = 12, T = 12, B = 28;
+    const ns = "http://www.w3.org/2000/svg";
+    const el = (tag, attrs, text) => {
+      const e = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+    const x = (i) => L + (runs.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (runs.length - 1));
+    const y = (v) => T + (1 - v) * (H - T - B);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Drift share per run" });
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+      svg.append(el("line", { class: v === 0.5 ? "limit" : "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }));
+      svg.append(el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, `${v * 100}%`));
+    }
+    svg.append(el("polyline", { class: "line", points: runs.map((r, i) => `${x(i)},${y(r.drift_share)}`).join(" ") }));
+    runs.forEach((r, i) => {
+      const dot = el("circle", { class: `dot${r.drift_detected ? " bad" : ""}`, cx: x(i), cy: y(r.drift_share), r: 4.5 });
+      const when = new Date(r.generated_at).toLocaleString();
+      dot.append(el("title", {}, `${when}: ${Math.round(r.drift_share * 100)}% drifted, ${r.current_rows} requests`));
+      svg.append(dot);
+    });
+    const first = new Date(runs[0].generated_at), last = new Date(runs[runs.length - 1].generated_at);
+    svg.append(el("text", { x: L, y: H - 8 }, first.toLocaleString()));
+    if (runs.length > 1) svg.append(el("text", { x: W - R, y: H - 8, "text-anchor": "end" }, last.toLocaleString()));
+    box.replaceChildren(svg);
+  }
+
   async function refreshMonitor() {
+    fetch("api/monitoring/drift/history")
+      .then((h) => (h.ok ? h.json() : []))
+      .then(renderHistory)
+      .catch(() => {});
     try {
       const m = await (await fetch("api/model")).json();
       $("m-version").textContent = fmtVersion(m.version);

@@ -177,6 +177,19 @@ class DriftCollector(Collector):
             return None
 
 
+def read_history(path: Path, last_n: int = 200) -> list[dict[str, Any]]:
+    """Most recent drift runs (written by the drift job), oldest first. Bad lines are skipped."""
+    if not path.exists():
+        return []
+    out: list[dict[str, Any]] = []
+    for line in path.read_text().splitlines()[-last_n:]:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
+
+
 class Metrics:
     def __init__(self) -> None:
         self.registry = CollectorRegistry()
@@ -225,6 +238,7 @@ def create_app(
     reload_seconds: float = RELOAD_SECONDS,
     drift_summary: Path | None = None,
     drift_report: Path | None = None,
+    drift_history: Path | None = None,
     routes: RouteDistances | None = None,
 ) -> FastAPI:
     store = ModelStore(loader, reload_seconds)
@@ -373,6 +387,10 @@ def create_app(
             raise HTTPException(404, "no drift run yet")
         return summary
 
+    @app.get("/monitoring/drift/history", summary="Completed drift runs, oldest first")
+    def drift_history_endpoint() -> list[dict[str, Any]]:
+        return read_history(drift_history) if drift_history else []
+
     @app.get("/monitoring/drift/report", summary="Latest Evidently HTML report")
     def drift_report_endpoint() -> FileResponse:
         if not drift_report or not drift_report.exists():
@@ -399,4 +417,5 @@ def app_from_env() -> FastAPI:
         log_path=Path(raw) if raw else None,
         drift_summary=Path(os.getenv("DRIFT_SUMMARY", "monitoring/drift_summary.json")),
         drift_report=Path(os.getenv("DRIFT_REPORT", "monitoring/drift_report.html")),
+        drift_history=Path(os.getenv("DRIFT_HISTORY", "monitoring/drift_history.jsonl")),
     )
