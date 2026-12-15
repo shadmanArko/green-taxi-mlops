@@ -20,7 +20,7 @@ repos:
       - id: detect-private-key
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.0
+    rev: v0.17.7
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -32,7 +32,7 @@ repos:
       - id: gitleaks
 
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       - id: hadolint-docker
         # The upstream entry has no tag (= floating :latest). Pin it; bump together with rev.
@@ -44,7 +44,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v4.2.0
+    rev: v4.5.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
